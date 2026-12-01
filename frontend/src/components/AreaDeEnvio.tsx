@@ -7,9 +7,12 @@ import CloudUploadIcon from '@mui/icons-material/CloudUpload'
 
 interface Props {
   onArquivos: (arquivos: FileList) => void
+  desabilitada?: boolean
 }
 
-function AreaDeEnvio({ onArquivos }: Props) {
+const TIPOS_ACEITOS = '.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+
+function AreaDeEnvio({ onArquivos, desabilitada = false }: Props) {
   const [arrastando, setArrastando] = useState(false)
   const inputRef = useRef<HTMLInputElement>(null)
 
@@ -21,7 +24,7 @@ function AreaDeEnvio({ onArquivos }: Props) {
   function aoSoltar(evento: DragEvent) {
     evento.preventDefault()
     setArrastando(false)
-    onArquivos(evento.dataTransfer.files)
+    if (!desabilitada) onArquivos(evento.dataTransfer.files)
   }
 
   return (
@@ -29,7 +32,7 @@ function AreaDeEnvio({ onArquivos }: Props) {
       variant="outlined"
       onDragOver={(e) => {
         e.preventDefault()
-        setArrastando(true)
+        if (!desabilitada) setArrastando(true)
       }}
       onDragLeave={() => setArrastando(false)}
       onDrop={aoSoltar}
@@ -41,6 +44,7 @@ function AreaDeEnvio({ onArquivos }: Props) {
         borderColor: arrastando ? 'primary.main' : 'divider',
         bgcolor: arrastando ? 'action.hover' : 'background.paper',
         transition: 'all 0.2s',
+        opacity: desabilitada ? 0.6 : 1,
       }}
     >
       <CloudUploadIcon color="primary" sx={{ fontSize: 64 }} />
@@ -50,7 +54,7 @@ function AreaDeEnvio({ onArquivos }: Props) {
       <Typography color="text.secondary" sx={{ mb: 2 }}>
         ou
       </Typography>
-      <Button variant="contained" size="large" onClick={() => inputRef.current?.click()}>
+      <Button variant="contained" size="large" disabled={desabilitada} onClick={() => inputRef.current?.click()}>
         Escolher arquivos
       </Button>
       <input
@@ -58,7 +62,7 @@ function AreaDeEnvio({ onArquivos }: Props) {
         type="file"
         hidden
         multiple
-        accept=".xlsx"
+        accept={TIPOS_ACEITOS}
         onChange={aoSelecionar}
       />
     </Paper>

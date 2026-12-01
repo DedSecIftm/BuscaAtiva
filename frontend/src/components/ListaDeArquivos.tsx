@@ -16,16 +16,10 @@ import DeleteOutlinedIcon from '@mui/icons-material/DeleteOutlined'
 import ErrorOutlinedIcon from '@mui/icons-material/ErrorOutlined'
 import TableChartIcon from '@mui/icons-material/TableChart'
 import type { ArquivoCarregado } from '../importacao/tipos.ts'
-import type { TipoArquivo } from '../importacao/lerArquivo.ts'
+import { dataDeModificacao, formatarTamanho, type TipoArquivo } from '../importacao/lerArquivo.ts'
 
 const ICONES: Record<TipoArquivo, ReactNode> = {
   Excel: <TableChartIcon color="success" />,
-}
-
-function formatarTamanho(bytes: number): string {
-  if (bytes < 1024) return `${bytes} bytes`
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
 }
 
 function Situacao({ item }: { item: ArquivoCarregado }) {
@@ -44,16 +38,29 @@ function Situacao({ item }: { item: ArquivoCarregado }) {
     )
   }
   const total = item.tabela.linhas.length
-  return <>{total === 1 ? '1 registro encontrado' : `${total} registros encontrados`}</>
+  const comProblema = Object.keys(item.tabela.problemas).length
+  return (
+    <>
+      {total === 1 ? '1 registro encontrado' : `${total} registros encontrados`}
+      {comProblema > 0 && (
+        <Typography component="span" variant="body2" sx={{ color: 'warning.main' }}>
+          {' '}
+          · {comProblema} {comProblema === 1 ? 'linha com problema' : 'linhas com problema'}
+        </Typography>
+      )}
+    </>
+  )
 }
 
 interface Props {
   itens: ArquivoCarregado[]
   onRemover: (id: string) => void
   onVerDados: (item: ArquivoCarregado) => void
+  // Durante o envio os arquivos não podem ser removidos: o que está sendo enviado sumiria da lista.
+  bloqueado?: boolean
 }
 
-function ListaDeArquivos({ itens, onRemover, onVerDados }: Props) {
+function ListaDeArquivos({ itens, onRemover, onVerDados, bloqueado = false }: Props) {
   return (
     <Paper variant="outlined">
       <Typography variant="h6" sx={{ px: 2, pt: 2 }}>
@@ -75,22 +82,30 @@ function ListaDeArquivos({ itens, onRemover, onVerDados }: Props) {
                 secondary={
                   <Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
                     <Chip label={item.tipo} size="small" component="span" />
-                    {formatarTamanho(item.arquivo.size)} · <Situacao item={item} />
+                    {formatarTamanho(item.arquivo.size)} · modificado em {dataDeModificacao(item.arquivo)} ·{' '}
+                    <Situacao item={item} />
                   </Box>
                 }
                 slotProps={{ primary: { sx: { wordBreak: 'break-all' } }, secondary: { component: 'div' } }}
                 sx={{ flex: '1 1 240px' }}
               />
               <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
-                {item.status === 'pronto' && (
+                {item.status !== 'lendo' && item.tabela && (
                   <Button variant="outlined" size="small" onClick={() => onVerDados(item)}>
                     Ver dados
                   </Button>
                 )}
-                <Tooltip title="Remover">
-                  <IconButton aria-label={`Remover ${item.arquivo.name}`} onClick={() => onRemover(item.id)}>
-                    <DeleteOutlinedIcon />
-                  </IconButton>
+                <Tooltip title="Remover" describeChild>
+                  {/* O span deixa o Tooltip funcionar mesmo com o botão desabilitado. */}
+                  <span>
+                    <IconButton
+                      aria-label={`Remover ${item.arquivo.name}`}
+                      disabled={bloqueado}
+                      onClick={() => onRemover(item.id)}
+                    >
+                      <DeleteOutlinedIcon />
+                    </IconButton>
+                  </span>
                 </Tooltip>
               </Stack>
             </ListItem>
