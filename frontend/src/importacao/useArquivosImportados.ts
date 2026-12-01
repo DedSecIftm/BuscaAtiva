@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { lerArquivo, tipoDoArquivo } from './lerArquivo.ts'
+import { COLUNAS_ESPERADAS, lerArquivo, motivoDaRecusa, tipoDoArquivo } from './lerArquivo.ts'
 import type { ArquivoCarregado } from './tipos.ts'
 
 function chaveDoArquivo(arquivo: File): string {
@@ -17,13 +17,26 @@ export default function useArquivosImportados() {
   function adicionarArquivos(arquivos: File[]) {
     const existentes = new Set(itens.map((item) => item.id))
     const novos: ArquivoCarregado[] = arquivos
-      .filter((a) => tipoDoArquivo(a) && !existentes.has(chaveDoArquivo(a)))
+      .filter((a) => !motivoDaRecusa(a) && !existentes.has(chaveDoArquivo(a)))
       .map((a) => ({ id: chaveDoArquivo(a), arquivo: a, tipo: tipoDoArquivo(a)!, status: 'lendo' }))
     setItens((atuais) => [...atuais, ...novos])
 
     novos.forEach(({ id, arquivo, tipo }) => {
       lerArquivo(arquivo)
-        .then((tabela) => atualizar({ id, arquivo, tipo, status: 'pronto', tabela }))
+        .then((tabela) =>
+          atualizar(
+            tabela.cabecalhoEncontrado
+              ? { id, arquivo, tipo, status: 'pronto', tabela }
+              : {
+                  id,
+                  arquivo,
+                  tipo,
+                  status: 'erro',
+                  tabela,
+                  erro: `Cabeçalho não encontrado. A planilha precisa ter as colunas ${COLUNAS_ESPERADAS.join(', ')}.`,
+                },
+          ),
+        )
         .catch((erro: unknown) =>
           atualizar({
             id,

@@ -9,4 +9,5 @@ interface Base {
 export type ArquivoCarregado =
   | (Base & { status: 'lendo' })
   | (Base & { status: 'pronto'; tabela: Tabela })
-  | (Base & { status: 'erro'; erro: string })
+  // Quando o arquivo foi lido mas não pode ser importado (ex.: sem o cabeçalho), a tabela ainda vai para a prévia.
+  | (Base & { status: 'erro'; erro: string; tabela?: Tabela })
