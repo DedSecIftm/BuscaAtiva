@@ -56,6 +56,10 @@ export function atualizarRegra(id: string, dados: DadosRegra | Regra): Promise<R
   return requisitar(`/${id}`, { method: 'PUT', body: JSON.stringify(dados) })
 }
 
+export function definirRegraAtiva(id: string, ativa: boolean): Promise<Regra> {
+  return requisitar(`/${id}/ativa`, { method: 'PATCH', body: JSON.stringify({ ativa }) })
+}
+
 export function excluirRegra(id: string): Promise<void> {
   return requisitar(`/${id}`, { method: 'DELETE' })
 }

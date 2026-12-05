@@ -20,7 +20,7 @@ import AddIcon from '@mui/icons-material/Add'
 import DeleteOutlinedIcon from '@mui/icons-material/DeleteOutlined'
 import EditOutlinedIcon from '@mui/icons-material/EditOutlined'
 import FormularioRegra from '../components/FormularioRegra.tsx'
-import { atualizarRegra, criarRegra, excluirRegra, listarRegras } from '../regras/api.ts'
+import { atualizarRegra, criarRegra, definirRegraAtiva, excluirRegra, listarRegras } from '../regras/api.ts'
 import { descreverRegra } from '../regras/tipos.ts'
 import type { DadosRegra, Regra } from '../regras/tipos.ts'
 
@@ -80,7 +80,7 @@ function RegrasIrregularidade() {
   async function alternarAtiva(regra: Regra) {
     setAlternando((atuais) => new Set(atuais).add(regra.id))
     try {
-      substituir(await atualizarRegra(regra.id, { ...regra, ativa: !regra.ativa }))
+      substituir(await definirRegraAtiva(regra.id, !regra.ativa))
     } catch (erro) {
       setAviso(`Não foi possível alterar a regra. ${mensagemDe(erro)}`)
     } finally {

@@ -5,6 +5,7 @@ import java.util.UUID;
 
 import io.github.dedseciftm.buscaativa.dto.RegraRequest;
 import io.github.dedseciftm.buscaativa.dto.RegraResponse;
+import io.github.dedseciftm.buscaativa.exception.RegraDuplicadaException;
 import io.github.dedseciftm.buscaativa.exception.RegraNaoEncontradaException;
 import io.github.dedseciftm.buscaativa.model.RegraIrregularidade;
 import io.github.dedseciftm.buscaativa.model.TipoRegra;
@@ -32,6 +33,9 @@ public class RegraService {
 
 	@Transactional
 	public RegraResponse criar(RegraRequest dados) {
+		if (repository.existsByNomeIgnoreCase(dados.nome().trim())) {
+			throw new RegraDuplicadaException(dados.nome().trim());
+		}
 		var regra = new RegraIrregularidade(dados.nome().trim(), dados.tipo(), dados.quantidadeFaltas(),
 				periodoDe(dados));
 		if (dados.ativa() != null) {
@@ -43,6 +47,9 @@ public class RegraService {
 	@Transactional
 	public RegraResponse atualizar(UUID id, RegraRequest dados) {
 		var regra = encontrar(id);
+		if (repository.existsByNomeIgnoreCaseAndIdNot(dados.nome().trim(), id)) {
+			throw new RegraDuplicadaException(dados.nome().trim());
+		}
 		regra.setNome(dados.nome().trim());
 		regra.setTipo(dados.tipo());
 		regra.setQuantidadeFaltas(dados.quantidadeFaltas());
@@ -50,6 +57,13 @@ public class RegraService {
 		if (dados.ativa() != null) {
 			regra.setAtiva(dados.ativa());
 		}
+		return RegraResponse.de(regra);
+	}
+
+	@Transactional
+	public RegraResponse definirAtiva(UUID id, boolean ativa) {
+		var regra = encontrar(id);
+		regra.setAtiva(ativa);
 		return RegraResponse.de(regra);
 	}
 

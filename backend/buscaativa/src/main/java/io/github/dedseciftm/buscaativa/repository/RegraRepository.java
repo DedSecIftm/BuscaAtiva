@@ -10,4 +10,8 @@ public interface RegraRepository extends JpaRepository<RegraIrregularidade, UUID
 
 	List<RegraIrregularidade> findAllByOrderByCriadoEmAsc();
 
+	boolean existsByNomeIgnoreCase(String nome);
+
+	boolean existsByNomeIgnoreCaseAndIdNot(String nome, UUID id);
+
 }

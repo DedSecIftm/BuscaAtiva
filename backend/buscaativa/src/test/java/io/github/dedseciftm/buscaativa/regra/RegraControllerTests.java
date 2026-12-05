@@ -1,10 +1,12 @@
 package io.github.dedseciftm.buscaativa.regra;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.nullValue;
 import static org.hamcrest.Matchers.startsWith;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
@@ -24,6 +26,7 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.security.test.context.support.WithAnonymousUser;
 import org.springframework.security.test.context.support.WithMockUser;
 
 /** Usa o PostgreSQL temporário dos testes; cada teste é desfeito ao final. */
@@ -109,6 +112,72 @@ class RegraControllerTests {
 				"""))
 			.andExpect(status().isNotFound())
 			.andExpect(jsonPath("$.detail").exists());
+	}
+
+	@Test
+	void ativaEDesativaRegra() throws Exception {
+		var regra = repository.save(new RegraIrregularidade("Faltas seguidas", TipoRegra.SEGUIDAS, 3, null));
+
+		mvc.perform(patch("/api/regras/" + regra.getId() + "/ativa").contentType(MediaType.APPLICATION_JSON)
+				.content("{ \"ativa\": false }"))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.ativa").value(false));
+		assertThat(repository.findById(regra.getId()).orElseThrow().isAtiva()).isFalse();
+
+		mvc.perform(patch("/api/regras/" + regra.getId() + "/ativa").contentType(MediaType.APPLICATION_JSON)
+				.content("{ \"ativa\": true }"))
+			.andExpect(jsonPath("$.ativa").value(true));
+	}
+
+	@Test
+	void ativacaoExigeValorEExisteRegra() throws Exception {
+		var regra = repository.save(new RegraIrregularidade("Faltas seguidas", TipoRegra.SEGUIDAS, 3, null));
+
+		mvc.perform(patch("/api/regras/" + regra.getId() + "/ativa").contentType(MediaType.APPLICATION_JSON)
+				.content("{}"))
+			.andExpect(status().isBadRequest());
+		mvc.perform(patch("/api/regras/" + UUID.randomUUID() + "/ativa").contentType(MediaType.APPLICATION_JSON)
+				.content("{ \"ativa\": true }"))
+			.andExpect(status().isNotFound());
+	}
+
+	@Test
+	void recusaNomeDuplicadoNaCriacaoENaEdicao() throws Exception {
+		repository.save(new RegraIrregularidade("Faltas seguidas", TipoRegra.SEGUIDAS, 3, null));
+		var outra = repository.save(new RegraIrregularidade("Outra", TipoRegra.SEGUIDAS, 2, null));
+
+		mvc.perform(post("/api/regras").contentType(MediaType.APPLICATION_JSON).content("""
+				{ "nome": "faltas SEGUIDAS", "tipo": "seguidas", "quantidadeFaltas": 4 }
+				"""))
+			.andExpect(status().isConflict());
+		mvc.perform(put("/api/regras/" + outra.getId()).contentType(MediaType.APPLICATION_JSON).content("""
+				{ "nome": "Faltas seguidas", "tipo": "seguidas", "quantidadeFaltas": 2 }
+				"""))
+			.andExpect(status().isConflict());
+		// Manter o próprio nome na edição é permitido.
+		mvc.perform(put("/api/regras/" + outra.getId()).contentType(MediaType.APPLICATION_JSON).content("""
+				{ "nome": "Outra", "tipo": "seguidas", "quantidadeFaltas": 6 }
+				"""))
+			.andExpect(status().isOk());
+	}
+
+	@Test
+	void recusaFaltasZeradasEPeriodoZerado() throws Exception {
+		mvc.perform(post("/api/regras").contentType(MediaType.APPLICATION_JSON).content("""
+				{ "nome": "X", "tipo": "noPeriodo", "quantidadeFaltas": 0, "periodoEmDias": 0 }
+				"""))
+			.andExpect(status().isBadRequest())
+			.andExpect(jsonPath("$.erros.quantidadeFaltas").exists())
+			.andExpect(jsonPath("$.erros.periodoEmDias").exists());
+	}
+
+	@Test
+	@WithAnonymousUser
+	void semLoginRetorna401() throws Exception {
+		mvc.perform(get("/api/regras")).andExpect(status().isUnauthorized());
+		mvc.perform(patch("/api/regras/" + UUID.randomUUID() + "/ativa").contentType(MediaType.APPLICATION_JSON)
+				.content("{ \"ativa\": true }"))
+			.andExpect(status().isUnauthorized());
 	}
 
 }
