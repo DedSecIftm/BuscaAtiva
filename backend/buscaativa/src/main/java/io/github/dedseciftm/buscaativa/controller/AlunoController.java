@@ -3,6 +3,8 @@ package io.github.dedseciftm.buscaativa.controller;
 import java.net.URI;
 import java.util.List;
 
+import io.github.dedseciftm.buscaativa.dto.AlunoAtualizacaoRequest;
+import io.github.dedseciftm.buscaativa.dto.AlunoRequest;
 import io.github.dedseciftm.buscaativa.dto.AlunoResponse;
 import io.github.dedseciftm.buscaativa.dto.ResponsavelRequest;
 import io.github.dedseciftm.buscaativa.dto.ResponsavelResponse;
@@ -13,12 +15,13 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Alunos são somente leitura (vêm da importação); os responsáveis de cada aluno são cadastrados aqui. */
+/** Alunos (cadastro, edição, inativação) e os responsáveis de cada um. */
 @RestController
 @RequestMapping("/api/alunos")
 public class AlunoController {
@@ -51,6 +54,28 @@ public class AlunoController {
 			@Valid @RequestBody ResponsavelRequest dados) {
 		var criado = responsaveis.criar(id, dados);
 		return ResponseEntity.created(URI.create("/api/responsaveis/" + criado.id())).body(criado);
+	}
+
+	@PostMapping
+	public ResponseEntity<AlunoResponse> criar(@Valid @RequestBody AlunoRequest dados) {
+		var criado = alunos.criar(dados);
+		return ResponseEntity.created(URI.create("/api/alunos/" + criado.idDoAluno())).body(criado);
+	}
+
+	@PutMapping("/{id}")
+	public AlunoResponse atualizar(@PathVariable String id, @Valid @RequestBody AlunoAtualizacaoRequest dados) {
+		return alunos.atualizar(id, dados);
+	}
+
+	/** Não exclui: o aluno fica inativo, sai das filas e pode ser reativado. */
+	@PostMapping("/{id}/inativar")
+	public AlunoResponse inativar(@PathVariable String id) {
+		return alunos.inativar(id);
+	}
+
+	@PostMapping("/{id}/reativar")
+	public AlunoResponse reativar(@PathVariable String id) {
+		return alunos.reativar(id);
 	}
 
 }

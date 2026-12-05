@@ -2,7 +2,9 @@ import { Navigate, Route, Routes } from 'react-router'
 import Layout from './components/Layout.tsx'
 import Login from './components/Login/Login.tsx'
 import ProtectedRoute from './components/ProtectedRoute/ProtectedRoute.tsx'
+import Alunos from './pages/Alunos.tsx'
 import CadastrarUsuario from './pages/CadastrarUsuario.tsx'
+import Filas from './pages/Filas.tsx'
 import ImportarFrequencias from './pages/ImportarFrequencias.tsx'
 import RegrasIrregularidade from './pages/RegrasIrregularidade.tsx'
 import useToken from './regras/useToken.ts'
@@ -25,6 +27,8 @@ function App() {
       >
         <Route index element={<Navigate to="/importar" replace />} />
         <Route path="importar" element={<ImportarFrequencias />} />
+        <Route path="alunos" element={<Alunos />} />
+        <Route path="filas" element={<Filas />} />
         <Route path="regras" element={<RegrasIrregularidade />} />
         <Route path="usuarios/novo" element={<CadastrarUsuario />} />
       </Route>

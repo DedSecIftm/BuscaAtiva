@@ -35,6 +35,10 @@ public class Aluno {
 	@Column(nullable = false, length = NOME_MAX)
 	private String nome;
 
+	/** Aluno inativo (saiu da escola, por exemplo) continua no histórico, mas não entra nas filas. */
+	@Column(nullable = false, columnDefinition = "boolean default true")
+	private boolean ativo = true;
+
 	protected Aluno() {
 	}
 
@@ -62,6 +66,14 @@ public class Aluno {
 
 	public void setNome(String nome) {
 		this.nome = nome;
+	}
+
+	public boolean isAtivo() {
+		return ativo;
+	}
+
+	public void setAtivo(boolean ativo) {
+		this.ativo = ativo;
 	}
 
 }

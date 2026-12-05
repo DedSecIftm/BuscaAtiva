@@ -18,6 +18,8 @@ import java.util.function.Consumer;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
+import io.github.dedseciftm.buscaativa.fila.DadosDaPendencia;
+import io.github.dedseciftm.buscaativa.fila.PendenciaService;
 import io.github.dedseciftm.buscaativa.model.Aluno;
 import io.github.dedseciftm.buscaativa.model.ErroDaImportacao;
 import io.github.dedseciftm.buscaativa.model.FrequenciaImportada;
@@ -58,11 +60,13 @@ public class ImportacaoService {
 	private final Clock relogio;
 	private final EntityManager entityManager;
 	private final ResponsavelRepository responsaveis;
+	private final PendenciaService pendencias;
 
 	public ImportacaoService(LeitorDePlanilha leitor, TurmaRepository turmas, AlunoRepository alunos,
 			ImportacaoRepository importacoes, FrequenciaImportadaRepository frequencias,
 			ErroDaImportacaoRepository erros, ResponsavelRepository responsaveis, Clock relogio,
-			EntityManager entityManager) {
+			EntityManager entityManager, PendenciaService pendencias) {
+		this.pendencias = pendencias;
 		this.entityManager = entityManager;
 		this.responsaveis = responsaveis;
 		this.leitor = leitor;
@@ -141,6 +145,12 @@ public class ImportacaoService {
 		alunosNovos.forEach(entityManager::persist);
 		alunosNovos.forEach(a -> alunosPorId.put(a.getIdDoAluno(), a));
 		var idsDosNovos = alunosNovos.stream().map(Aluno::getIdDoAluno).collect(Collectors.toSet());
+
+		// Direciona cada aluno para a fila de envio ou para a de espera por responsável. Alunos inativos ficam de fora.
+		pendencias.registrar(validas.stream()
+			.filter(l -> alunosPorId.get(l.idDoAluno()).isAtivo())
+			.map(l -> new DadosDaPendencia(alunosPorId.get(l.idDoAluno()), l.faltas(), l.percentualPresenca()))
+			.toList(), comResponsavel);
 
 		var importacao = importacoes.save(new Importacao(Instant.now(relogio), inicio, fim,
 				limitar(nomeArquivo, Importacao.NOME_ARQUIVO_MAX), usuario));

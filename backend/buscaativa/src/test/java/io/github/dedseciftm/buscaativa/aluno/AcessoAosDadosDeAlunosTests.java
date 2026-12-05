@@ -36,6 +36,20 @@ class AcessoAosDadosDeAlunosTests {
 		mvc.perform(get("/api/alunos")).andExpect(status().isUnauthorized());
 		mvc.perform(get("/api/alunos/1")).andExpect(status().isUnauthorized());
 		mvc.perform(get("/api/alunos/1/responsaveis")).andExpect(status().isUnauthorized());
+		mvc.perform(post("/api/alunos").contentType(MediaType.APPLICATION_JSON)
+			.content("{ \"idDoAluno\": \"1\", \"nome\": \"Ana\", \"idTurma\": \"T\" }"))
+			.andExpect(status().isUnauthorized());
+		mvc.perform(put("/api/alunos/1").contentType(MediaType.APPLICATION_JSON)
+			.content("{ \"nome\": \"Ana\", \"idTurma\": \"T\" }"))
+			.andExpect(status().isUnauthorized());
+		mvc.perform(post("/api/alunos/1/inativar")).andExpect(status().isUnauthorized());
+		mvc.perform(post("/api/alunos/1/reativar")).andExpect(status().isUnauthorized());
+		mvc.perform(get("/api/pendencias")).andExpect(status().isUnauthorized());
+		mvc.perform(get("/api/pendencias/resumo")).andExpect(status().isUnauthorized());
+		mvc.perform(post("/api/pendencias/" + "00000000-0000-0000-0000-000000000000" + "/reenfileirar"))
+			.andExpect(status().isUnauthorized());
+		mvc.perform(delete("/api/pendencias/" + "00000000-0000-0000-0000-000000000000"))
+			.andExpect(status().isUnauthorized());
 		mvc.perform(post("/api/alunos/1/responsaveis").contentType(MediaType.APPLICATION_JSON).content(corpo))
 			.andExpect(status().isUnauthorized());
 		mvc.perform(get("/api/responsaveis")).andExpect(status().isUnauthorized());

@@ -4,24 +4,38 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+import io.github.dedseciftm.buscaativa.dto.AlunoAtualizacaoRequest;
+import io.github.dedseciftm.buscaativa.dto.AlunoRequest;
 import io.github.dedseciftm.buscaativa.dto.AlunoResponse;
+import io.github.dedseciftm.buscaativa.exception.AlunoJaExisteException;
 import io.github.dedseciftm.buscaativa.exception.AlunoNaoEncontradoException;
+import io.github.dedseciftm.buscaativa.exception.TurmaNaoEncontradaException;
+import io.github.dedseciftm.buscaativa.fila.PendenciaService;
 import io.github.dedseciftm.buscaativa.model.Aluno;
 import io.github.dedseciftm.buscaativa.repository.AlunoRepository;
 import io.github.dedseciftm.buscaativa.repository.ResponsavelRepository;
 import io.github.dedseciftm.buscaativa.repository.ResponsavelRepository.ContagemPorAluno;
+import io.github.dedseciftm.buscaativa.repository.TurmaRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Consulta de alunos. Eles só entram no sistema pela importação, por isso não há cadastro manual. */
+/**
+ * Consulta e manutenção de alunos. Eles chegam em massa pela importação, mas também podem ser cadastrados e editados
+ * à mão. Em vez de excluir, o aluno é inativado, para não perder o histórico de frequências e responsáveis.
+ */
 @Service
 @Transactional(readOnly = true)
 public class AlunoService {
 
 	private final AlunoRepository repository;
 	private final ResponsavelRepository responsaveis;
+	private final TurmaRepository turmas;
+	private final PendenciaService pendencias;
 
-	public AlunoService(AlunoRepository repository, ResponsavelRepository responsaveis) {
+	public AlunoService(AlunoRepository repository, ResponsavelRepository responsaveis, TurmaRepository turmas,
+			PendenciaService pendencias) {
+		this.turmas = turmas;
+		this.pendencias = pendencias;
 		this.repository = repository;
 		this.responsaveis = responsaveis;
 	}
@@ -41,6 +55,43 @@ public class AlunoService {
 
 	public AlunoResponse buscar(String id) {
 		var aluno = repository.findById(id).orElseThrow(() -> new AlunoNaoEncontradoException(id));
+		return AlunoResponse.de(aluno, responsaveis.countByAlunoIdDoAluno(id));
+	}
+
+	@Transactional
+	public AlunoResponse criar(AlunoRequest dados) {
+		var id = dados.idDoAluno().trim();
+		if (repository.existsById(id)) {
+			throw new AlunoJaExisteException(id);
+		}
+		var turma = turmas.findById(dados.idTurma().trim())
+			.orElseThrow(() -> new TurmaNaoEncontradaException(dados.idTurma()));
+		var aluno = repository.saveAndFlush(new Aluno(id, turma, dados.nome().trim()));
+		return AlunoResponse.de(aluno, 0);
+	}
+
+	@Transactional
+	public AlunoResponse atualizar(String id, AlunoAtualizacaoRequest dados) {
+		var aluno = repository.findById(id).orElseThrow(() -> new AlunoNaoEncontradoException(id));
+		aluno.setTurma(turmas.findById(dados.idTurma().trim())
+			.orElseThrow(() -> new TurmaNaoEncontradaException(dados.idTurma())));
+		aluno.setNome(dados.nome().trim());
+		return AlunoResponse.de(aluno, responsaveis.countByAlunoIdDoAluno(id));
+	}
+
+	/** Tira o aluno das filas e das próximas importações de envio; o histórico fica guardado. */
+	@Transactional
+	public AlunoResponse inativar(String id) {
+		var aluno = repository.findById(id).orElseThrow(() -> new AlunoNaoEncontradoException(id));
+		aluno.setAtivo(false);
+		pendencias.removerDoAluno(id);
+		return AlunoResponse.de(aluno, responsaveis.countByAlunoIdDoAluno(id));
+	}
+
+	@Transactional
+	public AlunoResponse reativar(String id) {
+		var aluno = repository.findById(id).orElseThrow(() -> new AlunoNaoEncontradoException(id));
+		aluno.setAtivo(true);
 		return AlunoResponse.de(aluno, responsaveis.countByAlunoIdDoAluno(id));
 	}
 
