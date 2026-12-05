@@ -1,26 +1,13 @@
 import Alert from '@mui/material/Alert'
 import AlertTitle from '@mui/material/AlertTitle'
-import Box from '@mui/material/Box'
+import IconButton from '@mui/material/IconButton'
+import CloseIcon from '@mui/icons-material/Close'
 import type { ResultadoDaImportacao as Resultado } from '../importacao/api.ts'
-
-const MAXIMO_DE_ERROS = 10
+import RelatorioDaImportacao from './RelatorioDaImportacao.tsx'
 
 export type ResultadoDoArquivo = { nome: string } & ({ resultado: Resultado } | { falha: string })
 
-function resumo({ turmasCriadas, alunosCriados, alunosAtualizados, linhasComErro }: Resultado): string {
-  const partes = [
-    `${alunosCriados} ${alunosCriados === 1 ? 'aluno cadastrado' : 'alunos cadastrados'}`,
-    `${alunosAtualizados} ${alunosAtualizados === 1 ? 'atualizado' : 'atualizados'}`,
-  ]
-  if (turmasCriadas > 0) {
-    partes.push(`${turmasCriadas} ${turmasCriadas === 1 ? 'turma cadastrada' : 'turmas cadastradas'}`)
-  }
-  if (linhasComErro > 0) {
-    partes.push(`${linhasComErro} ${linhasComErro === 1 ? 'linha com erro' : 'linhas com erro'}`)
-  }
-  return partes.join(' · ')
-}
-
+// Resultado do envio de um arquivo: o relatório, se o servidor importou, ou o motivo da recusa.
 function ResultadoDaImportacao({ item, onFechar }: { item: ResultadoDoArquivo; onFechar: () => void }) {
   if ('falha' in item) {
     return (
@@ -31,21 +18,15 @@ function ResultadoDaImportacao({ item, onFechar }: { item: ResultadoDoArquivo; o
     )
   }
 
-  const { erros } = item.resultado
-  const ocultos = erros.length - MAXIMO_DE_ERROS
   return (
-    <Alert severity={erros.length > 0 ? 'warning' : 'success'} onClose={onFechar}>
-      <AlertTitle sx={{ wordBreak: 'break-all' }}>{item.nome}</AlertTitle>
-      {resumo(item.resultado)}
-      {erros.length > 0 && (
-        <Box component="ul" sx={{ m: 0, mt: 1, pl: 2.5 }}>
-          {erros.slice(0, MAXIMO_DE_ERROS).map((mensagem) => (
-            <li key={mensagem}>{mensagem}</li>
-          ))}
-          {ocultos > 0 && <li>E mais {ocultos}.</li>}
-        </Box>
-      )}
-    </Alert>
+    <RelatorioDaImportacao
+      resultado={item.resultado}
+      acao={
+        <IconButton aria-label="Fechar relatório" onClick={onFechar} size="small">
+          <CloseIcon />
+        </IconButton>
+      }
+    />
   )
 }
 
