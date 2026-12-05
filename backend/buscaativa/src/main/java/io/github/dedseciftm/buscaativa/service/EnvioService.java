@@ -1,0 +1,172 @@
+package io.github.dedseciftm.buscaativa.service;
+
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+import io.github.dedseciftm.buscaativa.dto.ConfirmacaoDeEnvioRequest;
+import io.github.dedseciftm.buscaativa.dto.ConfirmacaoDeEnvioResponse;
+import io.github.dedseciftm.buscaativa.dto.ConfirmacaoDeEnvioResponse.Ignorado;
+import io.github.dedseciftm.buscaativa.dto.IrregularResponse;
+import io.github.dedseciftm.buscaativa.dto.IrregularResponse.RegraDoAluno;
+import io.github.dedseciftm.buscaativa.dto.IrregularesResponse;
+import io.github.dedseciftm.buscaativa.dto.IrregularesResponse.ImportacaoConsultada;
+import io.github.dedseciftm.buscaativa.dto.PreviaDoAluno;
+import io.github.dedseciftm.buscaativa.exception.AlunoNaoEncontradoException;
+import io.github.dedseciftm.buscaativa.exception.ModeloNaoEncontradoException;
+import io.github.dedseciftm.buscaativa.exception.PersonalizacaoImpossivelException;
+import io.github.dedseciftm.buscaativa.model.Importacao;
+import io.github.dedseciftm.buscaativa.model.Mensagem;
+import io.github.dedseciftm.buscaativa.model.RegraIrregularidade;
+import io.github.dedseciftm.buscaativa.repository.AlunoRepository;
+import io.github.dedseciftm.buscaativa.repository.FrequenciaImportadaRepository;
+import io.github.dedseciftm.buscaativa.repository.ImportacaoRepository;
+import io.github.dedseciftm.buscaativa.repository.MensagemRepository;
+import io.github.dedseciftm.buscaativa.repository.ModeloMensagemRepository;
+import io.github.dedseciftm.buscaativa.repository.RegraRepository;
+import io.github.dedseciftm.buscaativa.repository.ResponsavelRepository;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+
+/**
+ * Prepara o envio: identifica os alunos irregulares, mostra a prévia da mensagem de cada um e, quando o usuário
+ * confirma, registra as mensagens (PENDENTE) para o responsável. Quem não tem responsável fica de fora.
+ *
+ * <p>
+ * A planilha traz só o total de faltas do período, sem o dia de cada uma. Por isso um aluno é irregular numa regra
+ * quando o total de faltas da importação alcança a quantidade da regra; isso vale tanto para "faltas seguidas" quanto
+ * para "faltas no período", que não podem ser conferidas dia a dia.
+ */
+@Service
+@Transactional(readOnly = true)
+public class EnvioService {
+
+	private final ImportacaoRepository importacoes;
+	private final FrequenciaImportadaRepository frequencias;
+	private final RegraRepository regras;
+	private final ResponsavelRepository responsaveis;
+	private final AlunoRepository alunos;
+	private final ModeloMensagemRepository modelos;
+	private final MensagemRepository mensagens;
+	private final PersonalizacaoService personalizacao;
+
+	public EnvioService(ImportacaoRepository importacoes, FrequenciaImportadaRepository frequencias,
+			RegraRepository regras, ResponsavelRepository responsaveis, AlunoRepository alunos,
+			ModeloMensagemRepository modelos, MensagemRepository mensagens, PersonalizacaoService personalizacao) {
+		this.importacoes = importacoes;
+		this.frequencias = frequencias;
+		this.regras = regras;
+		this.responsaveis = responsaveis;
+		this.alunos = alunos;
+		this.modelos = modelos;
+		this.mensagens = mensagens;
+		this.personalizacao = personalizacao;
+	}
+
+	/** Alunos irregulares da importação informada ou, sem ela, da mais recente. */
+	public IrregularesResponse irregulares(UUID idImportacao) {
+		Importacao importacao = idImportacao == null
+				? importacoes.findAllByOrderByDataHoraDesc().stream().findFirst().orElse(null)
+				: importacoes.findById(idImportacao)
+					.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Importação não encontrada."));
+		if (importacao == null) {
+			return new IrregularesResponse(null, List.of());
+		}
+
+		var regrasAtivas = regras.findAllByOrderByCriadoEmAsc().stream().filter(RegraIrregularidade::isAtiva).toList();
+		Map<String, Long> totais = new HashMap<>();
+		responsaveis.contarPorAluno().forEach(c -> totais.put(c.getIdDoAluno(), c.getTotal()));
+
+		var lista = new ArrayList<IrregularResponse>();
+		for (var f : frequencias.doEnvio(importacao.getId())) {
+			var enquadradas = regrasAtivas.stream()
+				.filter(r -> f.getFaltas() >= r.getQuantidadeFaltas())
+				.map(r -> new RegraDoAluno(r.getId(), r.getNome()))
+				.toList();
+			if (!enquadradas.isEmpty()) {
+				var aluno = f.getAluno();
+				lista.add(new IrregularResponse(aluno.getIdDoAluno(), aluno.getNome(), aluno.getTurma().getIdTurma(),
+						f.getFaltas(), f.getPercentualPresenca(), enquadradas,
+						totais.getOrDefault(aluno.getIdDoAluno(), 0L)));
+			}
+		}
+		lista.sort(Comparator.comparingInt(IrregularResponse::faltas).reversed().thenComparing(IrregularResponse::nome));
+		return new IrregularesResponse(new ImportacaoConsultada(importacao.getId(), importacao.getDataHora(),
+				importacao.getNomeArquivo(), importacao.getPeriodoInicio(), importacao.getPeriodoFim()), lista);
+	}
+
+	/** Mensagem de cada aluno selecionado, para revisão. Nada é gravado. */
+	public List<PreviaDoAluno> previas(UUID idModelo, List<String> idsDosAlunos) {
+		var modelo = modelos.findWithRegraById(idModelo).orElseThrow(() -> new ModeloNaoEncontradoException(idModelo));
+		var comResponsavel = idsComResponsavel();
+
+		var resultado = new ArrayList<PreviaDoAluno>();
+		for (var id : new java.util.LinkedHashSet<>(idsDosAlunos)) {
+			var aluno = alunos.findById(id).orElse(null);
+			if (aluno == null) {
+				resultado.add(new PreviaDoAluno(id, id, null, false, "Aluno não encontrado."));
+			}
+			else if (!comResponsavel.contains(id)) {
+				resultado.add(new PreviaDoAluno(id, aluno.getNome(), null, true, "Sem responsável cadastrado."));
+			}
+			else {
+				try {
+					resultado.add(new PreviaDoAluno(id, aluno.getNome(), personalizacao.personalizar(modelo, id), false, null));
+				}
+				catch (PersonalizacaoImpossivelException ex) {
+					resultado.add(new PreviaDoAluno(id, aluno.getNome(), null, false, ex.getBody().getDetail()));
+				}
+			}
+		}
+		return resultado;
+	}
+
+	/**
+	 * Registra as mensagens autorizadas pelo usuário. O texto vem da revisão feita por ele, então é gravado como está.
+	 * Alunos inativos, sem responsável ou repetidos ficam de fora e voltam na resposta com o motivo.
+	 */
+	@Transactional
+	public ConfirmacaoDeEnvioResponse confirmar(ConfirmacaoDeEnvioRequest dados) {
+		var modelo = modelos.findWithRegraById(dados.idModelo())
+			.orElseThrow(() -> new ModeloNaoEncontradoException(dados.idModelo()));
+		if (!modelo.isAtivo()) {
+			throw new PersonalizacaoImpossivelException("O modelo \"" + modelo.getTitulo() + "\" está desativado.");
+		}
+		var comResponsavel = idsComResponsavel();
+
+		var criar = new ArrayList<Mensagem>();
+		var ignorados = new ArrayList<Ignorado>();
+		var vistos = new HashSet<String>();
+		for (var item : dados.itens()) {
+			var id = item.idDoAluno();
+			var aluno = alunos.findById(id).orElseThrow(() -> new AlunoNaoEncontradoException(id));
+			if (!vistos.add(id)) {
+				ignorados.add(new Ignorado(id, "Aluno repetido na lista."));
+			}
+			else if (!aluno.isAtivo()) {
+				ignorados.add(new Ignorado(id, "Aluno inativo."));
+			}
+			else if (!comResponsavel.contains(id)) {
+				ignorados.add(new Ignorado(id, "Sem responsável cadastrado."));
+			}
+			else {
+				criar.add(new Mensagem(aluno, modelo.getRegra(), item.conteudo().trim()));
+			}
+		}
+		mensagens.saveAll(criar);
+		return new ConfirmacaoDeEnvioResponse(criar.size(), ignorados);
+	}
+
+	private HashSet<String> idsComResponsavel() {
+		var ids = new HashSet<String>();
+		responsaveis.contarPorAluno().forEach(c -> ids.add(c.getIdDoAluno()));
+		return ids;
+	}
+
+}

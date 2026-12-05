@@ -5,8 +5,13 @@ import java.util.List;
 import java.util.UUID;
 
 import io.github.dedseciftm.buscaativa.dto.AtivacaoModeloRequest;
+import io.github.dedseciftm.buscaativa.dto.MensagemResponse;
 import io.github.dedseciftm.buscaativa.dto.ModeloMensagemRequest;
 import io.github.dedseciftm.buscaativa.dto.ModeloMensagemResponse;
+import io.github.dedseciftm.buscaativa.dto.PersonalizacaoRequest;
+import io.github.dedseciftm.buscaativa.dto.PreviaDeMensagemResponse;
+import io.github.dedseciftm.buscaativa.dto.VariavelResponse;
+import io.github.dedseciftm.buscaativa.service.PersonalizacaoService;
 import io.github.dedseciftm.buscaativa.service.ModeloMensagemService;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
@@ -25,9 +30,31 @@ import org.springframework.web.bind.annotation.RestController;
 public class ModeloMensagemController {
 
 	private final ModeloMensagemService service;
+	private final PersonalizacaoService personalizacao;
 
-	public ModeloMensagemController(ModeloMensagemService service) {
+	public ModeloMensagemController(ModeloMensagemService service, PersonalizacaoService personalizacao) {
 		this.service = service;
+		this.personalizacao = personalizacao;
+	}
+
+	/** Variáveis que podem ser usadas no conteúdo, como {{nomeAluno}}. */
+	@GetMapping("/variaveis")
+	public List<VariavelResponse> variaveis() {
+		return personalizacao.variaveis();
+	}
+
+	/** Mostra como o modelo ficaria para o aluno, sem criar a mensagem. */
+	@PostMapping("/{id}/previa")
+	public PreviaDeMensagemResponse previa(@PathVariable UUID id, @Valid @RequestBody PersonalizacaoRequest dados) {
+		return personalizacao.previa(id, dados.idDoAluno());
+	}
+
+	/** Cria a mensagem PENDENTE do aluno com o modelo já preenchido. */
+	@PostMapping("/{id}/mensagens")
+	public ResponseEntity<MensagemResponse> gerarMensagem(@PathVariable UUID id,
+			@Valid @RequestBody PersonalizacaoRequest dados) {
+		var criada = personalizacao.gerar(id, dados.idDoAluno());
+		return ResponseEntity.created(URI.create("/api/mensagens/" + criada.id())).body(criada);
 	}
 
 	@GetMapping
