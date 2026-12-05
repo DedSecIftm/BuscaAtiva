@@ -65,7 +65,8 @@ public class PersonalizacaoService {
 		return mensagens.criar(new MensagemRequest(idDoAluno, modelo.getRegra().getId(), conteudo));
 	}
 
-	private String personalizar(ModeloMensagem modelo, String idDoAluno) {
+	/** Texto do modelo preenchido para o aluno; falha com 409 se faltar algum dado que o modelo usa. */
+	public String personalizar(ModeloMensagem modelo, String idDoAluno) {
 		var aluno = alunos.findById(idDoAluno).orElseThrow(() -> new AlunoNaoEncontradoException(idDoAluno));
 		var responsavel = responsaveis.findAllByAlunoIdDoAlunoOrderByNomeAsc(idDoAluno).stream().findFirst().orElse(null);
 		var frequencia = frequencias.findFirstByAlunoIdDoAlunoOrderByImportacaoDataHoraDesc(idDoAluno).orElse(null);
