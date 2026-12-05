@@ -1,5 +1,7 @@
 package io.github.dedseciftm.buscaativa.importacao;
 
+import static io.github.dedseciftm.buscaativa.importacao.RequisicoesDeImportacao.importacao;
+import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.startsWith;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -50,7 +52,7 @@ class ImportacaoControllerTests {
 		var arquivo = planilha(CABECALHO,
 				new Object[] { "1º EM REG 1 - 2079040", 6667146d, "Kawan Eustáquio Silva", "20,93", 68d });
 
-		mvc.perform(multipart("/api/importacoes").file(xlsx(arquivo)))
+		mvc.perform(importacao(xlsx(arquivo)))
 			.andExpect(status().isOk())
 			.andExpect(jsonPath("$.turmasCriadas").value(1))
 			.andExpect(jsonPath("$.alunosCriados").value(1))
@@ -69,10 +71,10 @@ class ImportacaoControllerTests {
 	@Test
 	void importarDeNovoAtualizaSemDuplicar() throws Exception {
 		var primeira = planilha(CABECALHO, new Object[] { "1º EM REG 1 - 2079040", 1d, "Maria", "90", 2d });
-		mvc.perform(multipart("/api/importacoes").file(xlsx(primeira))).andExpect(status().isOk());
+		mvc.perform(importacao(xlsx(primeira))).andExpect(status().isOk());
 
 		var segunda = planilha(CABECALHO, new Object[] { "1º EM REG 1 - 2079040", 1d, "Maria Souza", "85", 5d });
-		mvc.perform(multipart("/api/importacoes").file(xlsx(segunda)))
+		mvc.perform(importacao(xlsx(segunda)))
 			.andExpect(status().isOk())
 			.andExpect(jsonPath("$.turmasCriadas").value(0))
 			.andExpect(jsonPath("$.alunosCriados").value(0))
@@ -87,10 +89,17 @@ class ImportacaoControllerTests {
 		var arquivo = planilha(CABECALHO, new Object[] { "1º EM REG 1 - 2079040", 7d, "Nome Antigo", "90", 2d },
 				new Object[] { "1º EM REG 1 - 2079040", 7d, "Nome Novo", "80", 4d });
 
-		mvc.perform(multipart("/api/importacoes").file(xlsx(arquivo)))
+		mvc.perform(importacao(xlsx(arquivo)))
 			.andExpect(status().isOk())
 			.andExpect(jsonPath("$.alunosCriados").value(1))
-			.andExpect(jsonPath("$.alunosAtualizados").value(0));
+			.andExpect(jsonPath("$.alunosAtualizados").value(0))
+			.andExpect(jsonPath("$.totalDeLinhas").value(2))
+			.andExpect(jsonPath("$.linhasValidas").value(1))
+			.andExpect(jsonPath("$.linhasDuplicadas").value(1))
+			// O aviso fica na linha descartada (a 2), apontando a que valeu (a 3).
+			.andExpect(jsonPath("$.erros[0].linha").value(2))
+			.andExpect(jsonPath("$.erros[0].tipo").value("DUPLICADA"))
+			.andExpect(jsonPath("$.erros[0].mensagem").value(containsString("linha 3")));
 
 		assertEquals("Nome Novo", alunos.findById("7").orElseThrow().getNome());
 	}
@@ -101,13 +110,14 @@ class ImportacaoControllerTests {
 				new Object[] { "1º EM REG 1 - 2079040", 12345678901234567d, "Id Gigante", "90", 2d },
 				new Object[] { "1º EM REG 1 - 2079040", 2d, "Beltrana", "75,5", 9d });
 
-		mvc.perform(multipart("/api/importacoes").file(xlsx(arquivo)))
+		mvc.perform(importacao(xlsx(arquivo)))
 			.andExpect(status().isOk())
 			.andExpect(jsonPath("$.alunosCriados").value(1))
 			.andExpect(jsonPath("$.linhasComErro").value(2))
 			.andExpect(jsonPath("$.erros", hasSize(2)))
-			.andExpect(jsonPath("$.erros[0]").value(startsWith("Linha 2")))
-			.andExpect(jsonPath("$.erros[1]").value(startsWith("Linha 3")));
+			.andExpect(jsonPath("$.erros[0].linha").value(2))
+			.andExpect(jsonPath("$.erros[0].tipo").value("INVALIDA"))
+			.andExpect(jsonPath("$.erros[1].linha").value(3));
 
 		assertEquals(1, alunos.count());
 	}
@@ -123,7 +133,7 @@ class ImportacaoControllerTests {
 		var arquivo = planilha(linhas);
 
 		long inicio = System.nanoTime();
-		mvc.perform(multipart("/api/importacoes").file(xlsx(arquivo)))
+		mvc.perform(importacao(xlsx(arquivo)))
 			.andExpect(status().isOk())
 			.andExpect(jsonPath("$.turmasCriadas").value(100))
 			.andExpect(jsonPath("$.alunosCriados").value(5000))
@@ -132,7 +142,7 @@ class ImportacaoControllerTests {
 		System.out.println("[desempenho] importar 5000 alunos: " + segundos + " s");
 		assertTrue(segundos < 30, "Importar 5000 alunos levou " + segundos + " s");
 
-		mvc.perform(multipart("/api/importacoes").file(xlsx(arquivo)))
+		mvc.perform(importacao(xlsx(arquivo)))
 			.andExpect(status().isOk())
 			.andExpect(jsonPath("$.alunosCriados").value(0))
 			.andExpect(jsonPath("$.alunosAtualizados").value(5000));
@@ -159,7 +169,7 @@ class ImportacaoControllerTests {
 	void rejeitaPlanilhaSemCabecalho() throws Exception {
 		var arquivo = planilha(new String[] { "a", "b" });
 
-		mvc.perform(multipart("/api/importacoes").file(xlsx(arquivo)))
+		mvc.perform(importacao(xlsx(arquivo)))
 			.andExpect(status().isBadRequest())
 			.andExpect(jsonPath("$.detail").value(startsWith("Não encontrei o cabeçalho")));
 	}
@@ -168,7 +178,7 @@ class ImportacaoControllerTests {
 	@WithMockUser(roles = "USER")
 	void turmasEAlunosImportadosAparecemNasConsultas() throws Exception {
 		var arquivo = planilha(CABECALHO, new Object[] { "9º EF REG 2 - 555", 10d, "Ana", "99", 0d });
-		mvc.perform(multipart("/api/importacoes").file(xlsx(arquivo))).andExpect(status().isOk());
+		mvc.perform(importacao(xlsx(arquivo))).andExpect(status().isOk());
 
 		mvc.perform(get("/api/turmas"))
 			.andExpect(status().isOk())

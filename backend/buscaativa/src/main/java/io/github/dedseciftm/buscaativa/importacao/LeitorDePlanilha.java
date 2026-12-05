@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.Map;
 
 import io.github.dedseciftm.buscaativa.model.Aluno;
+import io.github.dedseciftm.buscaativa.model.TipoDeErro;
 import io.github.dedseciftm.buscaativa.model.Turma;
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.CellType;
@@ -27,8 +28,10 @@ import org.springframework.stereotype.Component;
 @Component
 public class LeitorDePlanilha {
 
-	public record Resultado(List<LinhaDaPlanilha> linhas, List<String> erros) {
+	public record Resultado(List<LinhaDaPlanilha> linhas, List<ErroDeLinha> erros) {
 	}
+
+	private static final BigDecimal CEM = BigDecimal.valueOf(100);
 
 	private static final String TURMA = "turma";
 	private static final String ID = "id simade";
@@ -56,7 +59,7 @@ public class LeitorDePlanilha {
 			}
 
 			var linhas = new ArrayList<LinhaDaPlanilha>();
-			var erros = new ArrayList<String>();
+			var erros = new ArrayList<ErroDeLinha>();
 			for (int i = linhaDoCabecalho + 1; i <= aba.getLastRowNum(); i++) {
 				Row row = aba.getRow(i);
 				if (row == null || vazia(row, formatador)) {
@@ -66,7 +69,7 @@ public class LeitorDePlanilha {
 					linhas.add(converter(i + 1, row, colunas, formatador));
 				}
 				catch (IllegalArgumentException e) {
-					erros.add("Linha " + (i + 1) + ": " + e.getMessage());
+					erros.add(new ErroDeLinha(i + 1, TipoDeErro.INVALIDA, e.getMessage()));
 				}
 			}
 			return new Resultado(linhas, erros);
@@ -103,6 +106,10 @@ public class LeitorDePlanilha {
 		if (id.length() > Aluno.ID_MAX) {
 			throw new IllegalArgumentException("ID SIMADE com mais de " + Aluno.ID_MAX + " caracteres");
 		}
+		// A matrícula do SIMADE é numérica; letras ou pontuação indicam coluna trocada ou erro de digitação.
+		if (!id.chars().allMatch(c -> c >= '0' && c <= '9')) {
+			throw new IllegalArgumentException("ID SIMADE deve ter só números: \"" + id + "\"");
+		}
 		String nome = texto(row, colunas.get(ESTUDANTE), f);
 		if (nome.isEmpty()) {
 			throw new IllegalArgumentException("nome do estudante vazio");
@@ -110,8 +117,36 @@ public class LeitorDePlanilha {
 		if (nome.length() > Aluno.NOME_MAX) {
 			throw new IllegalArgumentException("nome do estudante com mais de " + Aluno.NOME_MAX + " caracteres");
 		}
-		return new LinhaDaPlanilha(numero, turma, id, nome, numero(row, colunas.get(PRESENCA), f, "% de presença"),
-				numero(row, colunas.get(FALTAS), f, "faltas").intValue());
+		return new LinhaDaPlanilha(numero, turma, id, nome, presenca(row, colunas.get(PRESENCA), f),
+				faltas(row, colunas.get(FALTAS), f));
+	}
+
+	private static BigDecimal presenca(Row row, int coluna, DataFormatter f) {
+		BigDecimal valor = numero(row, coluna, f, "% de presença");
+		if (valor.signum() < 0 || valor.compareTo(CEM) > 0) {
+			throw new IllegalArgumentException("% de presença fora do intervalo de 0 a 100: " + texto(valor));
+		}
+		return valor;
+	}
+
+	private static int faltas(Row row, int coluna, DataFormatter f) {
+		BigDecimal valor = numero(row, coluna, f, "faltas");
+		// Antes, 2,7 virava 2 sem aviso; agora uma quantidade de faltas quebrada é tratada como erro.
+		if (valor.signum() < 0 || valor.stripTrailingZeros().scale() > 0) {
+			throw new IllegalArgumentException(
+					"faltas deve ser um número inteiro maior ou igual a zero: " + texto(valor));
+		}
+		try {
+			return valor.intValueExact();
+		}
+		catch (ArithmeticException e) {
+			throw new IllegalArgumentException("faltas grande demais: " + valor.toPlainString());
+		}
+	}
+
+	// O Excel guarda números como double: 150 chega como 150.0. Sem os zeros à direita, a mensagem mostra 150.
+	private static String texto(BigDecimal valor) {
+		return valor.stripTrailingZeros().toPlainString();
 	}
 
 	private static Map<String, Integer> acharColunas(Row row, DataFormatter f) {

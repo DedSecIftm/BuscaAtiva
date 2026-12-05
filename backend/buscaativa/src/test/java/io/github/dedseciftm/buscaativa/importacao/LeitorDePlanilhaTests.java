@@ -58,7 +58,7 @@ class LeitorDePlanilhaTests {
 		assertEquals(0, new java.math.BigDecimal("20.93").compareTo(linha.percentualPresenca()));
 		assertEquals(68, linha.faltas());
 		assertEquals(1, resultado.erros().size());
-		assertTrue(resultado.erros().get(0).startsWith("Linha 4"));
+		assertEquals(4, resultado.erros().get(0).linha());
 	}
 
 	@Test
