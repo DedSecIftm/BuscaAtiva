@@ -60,3 +60,10 @@ Projeto busca ativa
 
 	- IdAluno (FK) : String
 	- IdImportacao (FK) : String
+
+
+## Processamento de envios - Fila de disoniveis e dados insuficientes/ problemas no geral.
+
+Ao ser importado, encontrado, e validada a presenca do responvel e seu respectivo contato, a linha pode ser direcionada para a fila de envio de mensagem. Caso um dos passos do fluxo de errado, o caso volta para o usuario que pode corrigir os dados, adicionar responsavel, etc. Enquanto nao for adequado para envio, espera em uma fila de linhas que requerem algum ajuste. Podendo tambem ser removido da fila.
+
+Cada uma das filas possui um tela para ser visualizado, corrigido ou retirado da fila.

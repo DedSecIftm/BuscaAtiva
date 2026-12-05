@@ -7,6 +7,7 @@ import io.github.dedseciftm.buscaativa.dto.ResponsavelRequest;
 import io.github.dedseciftm.buscaativa.dto.ResponsavelResponse;
 import io.github.dedseciftm.buscaativa.exception.AlunoNaoEncontradoException;
 import io.github.dedseciftm.buscaativa.exception.ResponsavelNaoEncontradoException;
+import io.github.dedseciftm.buscaativa.fila.PendenciaService;
 import io.github.dedseciftm.buscaativa.model.Responsavel;
 import io.github.dedseciftm.buscaativa.repository.AlunoRepository;
 import io.github.dedseciftm.buscaativa.repository.ResponsavelRepository;
@@ -19,10 +20,12 @@ public class ResponsavelService {
 
 	private final ResponsavelRepository repository;
 	private final AlunoRepository alunos;
+	private final PendenciaService pendencias;
 
-	public ResponsavelService(ResponsavelRepository repository, AlunoRepository alunos) {
+	public ResponsavelService(ResponsavelRepository repository, AlunoRepository alunos, PendenciaService pendencias) {
 		this.repository = repository;
 		this.alunos = alunos;
+		this.pendencias = pendencias;
 	}
 
 	public List<ResponsavelResponse> listar() {
@@ -46,7 +49,9 @@ public class ResponsavelService {
 		var aluno = alunos.findById(idDoAluno).orElseThrow(() -> new AlunoNaoEncontradoException(idDoAluno));
 		var responsavel = new Responsavel(aluno, dados.nome().trim(), dados.grauParentesco().trim(),
 				somenteDigitos(dados.telefone()), emailDe(dados));
-		return ResponsavelResponse.de(repository.saveAndFlush(responsavel));
+		var salvo = repository.saveAndFlush(responsavel);
+		pendencias.responsavelCadastrado(aluno);
+		return ResponsavelResponse.de(salvo);
 	}
 
 	@Transactional
