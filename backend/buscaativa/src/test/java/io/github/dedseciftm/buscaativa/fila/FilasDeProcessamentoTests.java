@@ -104,7 +104,7 @@ class FilasDeProcessamentoTests {
 
 		mvc.perform(get("/api/pendencias?status=AGUARDANDO_RESPONSAVEL"))
 			.andExpect(status().isOk())
-			.andExpect(jsonPath("$[?(@.idDoAluno == 'F-SEM')]", hasSize(1)));
+			.andExpect(jsonPath("$.itens[?(@.idDoAluno == 'F-SEM')]", hasSize(1)));
 
 		mvc.perform(post("/api/alunos/F-SEM/responsaveis").contentType(MediaType.APPLICATION_JSON).content("""
 				{ "nome": "Bia", "grauParentesco": "Tia", "telefone": "34988887777" }
@@ -112,9 +112,9 @@ class FilasDeProcessamentoTests {
 			.andExpect(status().isCreated());
 
 		mvc.perform(get("/api/pendencias?status=AGUARDANDO_RESPONSAVEL"))
-			.andExpect(jsonPath("$[?(@.idDoAluno == 'F-SEM')]", hasSize(0)));
+			.andExpect(jsonPath("$.itens[?(@.idDoAluno == 'F-SEM')]", hasSize(0)));
 		mvc.perform(get("/api/pendencias?status=NA_FILA_DE_ENVIO"))
-			.andExpect(jsonPath("$[?(@.idDoAluno == 'F-SEM')]", hasSize(1)));
+			.andExpect(jsonPath("$.itens[?(@.idDoAluno == 'F-SEM')]", hasSize(1)));
 	}
 
 	/** Etapa de teste: anota o que foi executado e pode ser mandada falhar. */

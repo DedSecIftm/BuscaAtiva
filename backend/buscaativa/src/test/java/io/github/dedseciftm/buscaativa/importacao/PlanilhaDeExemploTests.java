@@ -84,9 +84,10 @@ class PlanilhaDeExemploTests {
 		assertEquals("MARIANA COSTA OLIVEIRA", alunos.findById("1234568").orElseThrow().getNome());
 		assertEquals("2020022", alunos.findById("12345682").orElseThrow().getTurma().getIdTurma());
 
-		mvc.perform(get("/api/alunos").param("idTurma", "2020022"))
+		mvc.perform(get("/api/alunos").param("idTurma", "2020022").param("tamanho", "100"))
 			.andExpect(status().isOk())
-			.andExpect(jsonPath("$", hasSize(37)));
+			.andExpect(jsonPath("$.total").value(37))
+			.andExpect(jsonPath("$.itens", hasSize(37)));
 	}
 
 	@Test

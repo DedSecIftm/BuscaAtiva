@@ -6,6 +6,7 @@ import java.util.List;
 import io.github.dedseciftm.buscaativa.dto.AlunoAtualizacaoRequest;
 import io.github.dedseciftm.buscaativa.dto.AlunoRequest;
 import io.github.dedseciftm.buscaativa.dto.AlunoResponse;
+import io.github.dedseciftm.buscaativa.dto.Pagina;
 import io.github.dedseciftm.buscaativa.dto.ResponsavelRequest;
 import io.github.dedseciftm.buscaativa.dto.ResponsavelResponse;
 import io.github.dedseciftm.buscaativa.service.AlunoService;
@@ -34,9 +35,15 @@ public class AlunoController {
 		this.responsaveis = responsaveis;
 	}
 
+	/**
+	 * Alunos em páginas de 30 (até 100), por nome. Filtros opcionais: {@code idTurma}, {@code situacao}
+	 * ({@code ativos}, {@code inativos} ou {@code todos}) e {@code busca} por nome ou matrícula.
+	 */
 	@GetMapping
-	public List<AlunoResponse> listar(@RequestParam(required = false) String idTurma) {
-		return alunos.listar(idTurma);
+	public Pagina<AlunoResponse> listar(@RequestParam(required = false) String idTurma,
+			@RequestParam(required = false) String situacao, @RequestParam(required = false) String busca,
+			@RequestParam(required = false) Integer pagina, @RequestParam(required = false) Integer tamanho) {
+		return alunos.pesquisar(idTurma, situacao, busca, pagina, tamanho);
 	}
 
 	@GetMapping("/{id}")

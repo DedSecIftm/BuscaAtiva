@@ -7,6 +7,7 @@ import java.util.Map;
 import io.github.dedseciftm.buscaativa.dto.AlunoAtualizacaoRequest;
 import io.github.dedseciftm.buscaativa.dto.AlunoRequest;
 import io.github.dedseciftm.buscaativa.dto.AlunoResponse;
+import io.github.dedseciftm.buscaativa.dto.Pagina;
 import io.github.dedseciftm.buscaativa.exception.AlunoJaExisteException;
 import io.github.dedseciftm.buscaativa.exception.AlunoNaoEncontradoException;
 import io.github.dedseciftm.buscaativa.exception.TurmaNaoEncontradaException;
@@ -51,6 +52,37 @@ public class AlunoService {
 		Map<String, Long> totais = new HashMap<>();
 		contagens.forEach(c -> totais.put(c.getIdDoAluno(), c.getTotal()));
 		return alunos.stream().map(a -> AlunoResponse.de(a, totais.getOrDefault(a.getIdDoAluno(), 0L))).toList();
+	}
+
+	/**
+	 * Uma página de alunos, ordenada por nome. Todos os filtros são opcionais: turma, situação ({@code ativos},
+	 * {@code inativos} ou {@code todos}; o padrão é todos) e um trecho do nome ou da matrícula.
+	 */
+	public Pagina<AlunoResponse> pesquisar(String idTurma, String situacao, String busca, Integer pagina,
+			Integer tamanho) {
+		Boolean ativo = switch (situacao == null ? "" : situacao.trim().toLowerCase()) {
+			case "ativos" -> true;
+			case "inativos" -> false;
+			default -> null;
+		};
+		var resultado = repository.pesquisar(idTurma == null ? "" : idTurma.trim(), ativo, padrao(busca),
+				Pagina.solicitar(pagina, tamanho));
+
+		Map<String, Long> totais = new HashMap<>();
+		if (!resultado.isEmpty()) {
+			responsaveis.contarDosAlunos(resultado.map(Aluno::getIdDoAluno).toList())
+				.forEach(c -> totais.put(c.getIdDoAluno(), c.getTotal()));
+		}
+		return Pagina.de(resultado, a -> AlunoResponse.de(a, totais.getOrDefault(a.getIdDoAluno(), 0L)));
+	}
+
+	// Trecho em minúsculas, com % e _ escapados para valerem como texto comum no LIKE.
+	private static String padrao(String busca) {
+		if (busca == null || busca.isBlank()) {
+			return "";
+		}
+		var texto = busca.trim().toLowerCase().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
+		return "%" + texto + "%";
 	}
 
 	public AlunoResponse buscar(String id) {

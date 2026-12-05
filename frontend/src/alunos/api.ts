@@ -1,5 +1,7 @@
 import { fetchAutenticado } from '../autenticacao/fetchAutenticado.ts'
 import { ErroApi } from '../regras/api.ts'
+import { TAMANHO_DA_PAGINA } from '../comum/paginacao.ts'
+import type { Pagina } from '../comum/paginacao.ts'
 import type { Aluno, DadosAluno, DadosTurma, DadosResponsavel, Responsavel, Turma } from './tipos.ts'
 
 async function requisitar<T>(caminho: string, opcoes: RequestInit = {}): Promise<T> {
@@ -21,7 +23,20 @@ async function requisitar<T>(caminho: string, opcoes: RequestInit = {}): Promise
 
 const corpo = (d: DadosResponsavel) => JSON.stringify({ ...d, email: d.email.trim() || null })
 
-export const listarAlunos = () => requisitar<Aluno[]>('/alunos')
+export interface FiltroDeAlunos {
+  busca: string
+  idTurma: string
+  situacao: 'ativos' | 'inativos' | 'todos'
+  pagina: number
+}
+
+/** Uma página de alunos; a busca, a turma e a situação são aplicadas no servidor. */
+export const listarAlunos = (f: FiltroDeAlunos) => {
+  const parametros = new URLSearchParams({ pagina: String(f.pagina), tamanho: String(TAMANHO_DA_PAGINA), situacao: f.situacao })
+  if (f.busca.trim()) parametros.set('busca', f.busca.trim())
+  if (f.idTurma) parametros.set('idTurma', f.idTurma)
+  return requisitar<Pagina<Aluno>>(`/alunos?${parametros}`)
+}
 export const buscarAluno = (idAluno: string) => requisitar<Aluno>(`/alunos/${encodeURIComponent(idAluno)}`)
 export const criarAluno = (d: DadosAluno) =>
   requisitar<Aluno>('/alunos', {
