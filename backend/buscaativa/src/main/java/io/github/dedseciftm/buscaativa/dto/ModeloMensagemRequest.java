@@ -3,6 +3,8 @@ package io.github.dedseciftm.buscaativa.dto;
 import java.util.UUID;
 
 import io.github.dedseciftm.buscaativa.model.ModeloMensagem;
+import io.github.dedseciftm.buscaativa.personalizacao.PersonalizadorDeMensagem;
+import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
@@ -21,4 +23,10 @@ public record ModeloMensagemRequest(
 		UUID idRegra,
 
 		Boolean ativo) {
+
+	@AssertTrue(message = "O conteúdo usa variáveis desconhecidas, como {{nome}}. Consulte a lista em /api/modelos-mensagem/variaveis.")
+	public boolean isVariaveisValidas() {
+		return conteudo == null || PersonalizadorDeMensagem.variaveisDesconhecidas(conteudo).isEmpty();
+	}
+
 }
