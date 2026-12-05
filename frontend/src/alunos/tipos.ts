@@ -3,7 +3,7 @@ export interface Turma {
   ano: number
   nivelEscolar: string
   tipoEnsino: string
-  periodo: string
+  periodo: string | null
 }
 
 export interface Aluno {
@@ -56,5 +56,27 @@ export function validarAluno(a: DadosAluno): Partial<Record<keyof DadosAluno, st
   if (!a.nome.trim()) erros.nome = 'Informe o nome.'
   else if (a.nome.trim().length > TAMANHO_MAX_NOME) erros.nome = `O nome pode ter no máximo ${TAMANHO_MAX_NOME} caracteres.`
   if (!a.idTurma) erros.idTurma = 'Selecione a turma.'
+  return erros
+}
+
+export interface DadosTurma {
+  idTurma: string
+  ano: string
+  nivelEscolar: string
+  tipoEnsino: string
+  periodo: string
+}
+
+export const NIVEIS: Record<string, string> = { FUNDAMENTAL: 'Ensino Fundamental', MEDIO: 'Ensino Médio' }
+export const PERIODOS: Record<string, string> = { MANHA: 'Manhã', TARDE: 'Tarde', NOITE: 'Noite' }
+
+export function validarTurma(t: DadosTurma): Partial<Record<keyof DadosTurma, string>> {
+  const erros: Partial<Record<keyof DadosTurma, string>> = {}
+  if (!t.idTurma.trim()) erros.idTurma = 'Informe o código da turma.'
+  else if (t.idTurma.trim().length > 12) erros.idTurma = 'O código pode ter no máximo 12 caracteres.'
+  const ano = Number(t.ano)
+  if (!t.ano.trim() || !Number.isInteger(ano) || ano < 1 || ano > 9) erros.ano = 'Informe o ano, de 1 a 9.'
+  if (!t.nivelEscolar) erros.nivelEscolar = 'Selecione o nível escolar.'
+  if (t.tipoEnsino.trim().length > 15) erros.tipoEnsino = 'O tipo de ensino pode ter no máximo 15 caracteres.'
   return erros
 }
