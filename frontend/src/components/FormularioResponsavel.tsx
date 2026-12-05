@@ -25,11 +25,13 @@ const CAMPOS: [keyof DadosResponsavel, string][] = [
 
 interface Props {
   inicial?: DadosResponsavel
+  // Substitui o título padrão ("Novo responsável" / "Editar responsável"), por exemplo para citar o aluno.
+  titulo?: string
   onSalvar: (dados: DadosResponsavel) => Promise<void>
   onCancelar: () => void
 }
 
-function FormularioResponsavel({ inicial, onSalvar, onCancelar }: Props) {
+function FormularioResponsavel({ inicial, titulo, onSalvar, onCancelar }: Props) {
   const [dados, setDados] = useState<DadosResponsavel>(inicial ?? VAZIO)
   const [tentouSalvar, setTentouSalvar] = useState(false)
   const [salvando, setSalvando] = useState(false)
@@ -64,7 +66,7 @@ function FormularioResponsavel({ inicial, onSalvar, onCancelar }: Props) {
   return (
     <Dialog open onClose={salvando ? undefined : onCancelar} maxWidth="sm" fullWidth>
       <form onSubmit={aoEnviar} noValidate>
-        <DialogTitle>{inicial ? 'Editar responsável' : 'Novo responsável'}</DialogTitle>
+        <DialogTitle>{titulo ?? (inicial ? 'Editar responsável' : 'Novo responsável')}</DialogTitle>
         <DialogContent dividers>
           <Stack spacing={2} sx={{ pt: 1 }}>
             {CAMPOS.map(([campo, rotulo]) => (

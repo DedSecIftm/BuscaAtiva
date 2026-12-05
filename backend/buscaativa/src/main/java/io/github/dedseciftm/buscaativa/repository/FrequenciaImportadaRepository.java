@@ -17,6 +17,13 @@ public interface FrequenciaImportadaRepository extends JpaRepository<FrequenciaI
 	@EntityGraph(attributePaths = "importacao")
 	Optional<FrequenciaImportada> findFirstByAlunoIdDoAlunoOrderByImportacaoDataHoraDesc(String idDoAluno);
 
+	/** Frequências de uma importação dos alunos ativos, com aluno e turma já carregados. */
+	@Query("""
+			select f from FrequenciaImportada f join fetch f.aluno a join fetch a.turma
+			where f.importacao.id = :id and a.ativo = true
+			order by a.nome""")
+	List<FrequenciaImportada> doEnvio(@Param("id") UUID idDaImportacao);
+
 	// As duas consultas montam o AlunoDoRelatorio direto no banco: com milhares de alunos, evita carregar entidades.
 
 	@Query("""
