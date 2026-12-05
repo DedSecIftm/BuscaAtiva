@@ -1,15 +1,21 @@
 package io.github.dedseciftm.buscaativa.repository;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 import io.github.dedseciftm.buscaativa.importacao.AlunoDoRelatorio;
 import io.github.dedseciftm.buscaativa.model.FrequenciaImportada;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 public interface FrequenciaImportadaRepository extends JpaRepository<FrequenciaImportada, UUID> {
+
+	/** A frequência mais recente do aluno, com a importação (e o período) já carregada. */
+	@EntityGraph(attributePaths = "importacao")
+	Optional<FrequenciaImportada> findFirstByAlunoIdDoAlunoOrderByImportacaoDataHoraDesc(String idDoAluno);
 
 	// As duas consultas montam o AlunoDoRelatorio direto no banco: com milhares de alunos, evita carregar entidades.
 
