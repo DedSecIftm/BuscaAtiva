@@ -1,0 +1,31 @@
+package io.github.dedseciftm.buscaativa.repository;
+
+import java.util.List;
+import java.util.UUID;
+
+import io.github.dedseciftm.buscaativa.importacao.AlunoDoRelatorio;
+import io.github.dedseciftm.buscaativa.model.FrequenciaImportada;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+
+public interface FrequenciaImportadaRepository extends JpaRepository<FrequenciaImportada, UUID> {
+
+	// As duas consultas montam o AlunoDoRelatorio direto no banco: com milhares de alunos, evita carregar entidades.
+
+	@Query("""
+			select new io.github.dedseciftm.buscaativa.importacao.AlunoDoRelatorio(a.idDoAluno, a.nome, a.turma.idTurma)
+			from FrequenciaImportada f join f.aluno a
+			where f.importacao.id = :id and f.alunoNovo = true
+			order by a.nome""")
+	List<AlunoDoRelatorio> alunosNovos(@Param("id") UUID idDaImportacao);
+
+	@Query("""
+			select new io.github.dedseciftm.buscaativa.importacao.AlunoDoRelatorio(a.idDoAluno, a.nome, a.turma.idTurma)
+			from FrequenciaImportada f join f.aluno a
+			where f.importacao.id = :id
+			  and not exists (select 1 from Responsavel r where r.aluno = a)
+			order by a.nome""")
+	List<AlunoDoRelatorio> alunosSemResponsavel(@Param("id") UUID idDaImportacao);
+
+}

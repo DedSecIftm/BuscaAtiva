@@ -1,10 +1,10 @@
 package io.github.dedseciftm.buscaativa.importacao;
 
+import static io.github.dedseciftm.buscaativa.importacao.RequisicoesDeImportacao.importacao;
 import static org.hamcrest.Matchers.hasSize;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -72,7 +72,7 @@ class PlanilhaDeExemploTests {
 
 	@Test
 	void importaA_PlanilhaDeExemplo_ECadaAlunoFicaNaTurmaCerta() throws Exception {
-		mvc.perform(multipart("/api/importacoes").file(arquivo()))
+		mvc.perform(importacao(arquivo()))
 			.andExpect(status().isOk())
 			.andExpect(jsonPath("$.turmasCriadas").value(1))
 			.andExpect(jsonPath("$.alunosCriados").value(37))
@@ -91,9 +91,9 @@ class PlanilhaDeExemploTests {
 
 	@Test
 	void importarDeNovoNaoDuplicaNada() throws Exception {
-		mvc.perform(multipart("/api/importacoes").file(arquivo())).andExpect(status().isOk());
+		mvc.perform(importacao(arquivo())).andExpect(status().isOk());
 
-		mvc.perform(multipart("/api/importacoes").file(arquivo()))
+		mvc.perform(importacao(arquivo()))
 			.andExpect(status().isOk())
 			.andExpect(jsonPath("$.turmasCriadas").value(0))
 			.andExpect(jsonPath("$.alunosCriados").value(0))
