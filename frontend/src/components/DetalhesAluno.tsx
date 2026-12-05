@@ -69,8 +69,7 @@ function DetalhesAluno({ aluno, onFechar, onQuantidade }: Props) {
       <DialogContent dividers>
         <Stack spacing={2}>
           <Typography color="text.secondary">
-            Matrícula {aluno.idDoAluno} · Turma {turma.idTurma} ({turma.ano}º ano, {turma.tipoEnsino},{' '}
-            {turma.periodo.toLowerCase()})
+            Matrícula {aluno.idDoAluno} · Turma {turma.idTurma} ({[`${turma.ano}º ano`, turma.tipoEnsino, turma.periodo?.toLowerCase()].filter(Boolean).join(', ')})
           </Typography>
           <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center' }}>
             <Typography variant="h6" component="h2">
