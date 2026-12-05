@@ -39,6 +39,7 @@ class EndpointsExigemLoginTests {
 		return Stream.of(
 				Arguments.of(HttpMethod.GET, "/api/alunos"),
 				Arguments.of(HttpMethod.GET, "/api/turmas"),
+				Arguments.of(HttpMethod.POST, "/api/turmas"),
 				Arguments.of(HttpMethod.GET, "/api/responsaveis"),
 				Arguments.of(HttpMethod.DELETE, "/api/responsaveis/" + ID),
 				Arguments.of(HttpMethod.GET, "/api/regras"),
