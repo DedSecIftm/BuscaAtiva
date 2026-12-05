@@ -1,6 +1,6 @@
 import { fetchAutenticado } from '../autenticacao/fetchAutenticado.ts'
 import { ErroApi } from '../regras/api.ts'
-import type { Aluno, DadosAluno, DadosResponsavel, Responsavel, Turma } from './tipos.ts'
+import type { Aluno, DadosAluno, DadosTurma, DadosResponsavel, Responsavel, Turma } from './tipos.ts'
 
 async function requisitar<T>(caminho: string, opcoes: RequestInit = {}): Promise<T> {
   let resposta: Response
@@ -44,3 +44,14 @@ export const criarResponsavel = (idAluno: string, d: DadosResponsavel) =>
 export const atualizarResponsavel = (id: string, d: DadosResponsavel) =>
   requisitar<Responsavel>(`/responsaveis/${id}`, { method: 'PUT', body: corpo(d) })
 export const excluirResponsavel = (id: string) => requisitar<void>(`/responsaveis/${id}`, { method: 'DELETE' })
+export const criarTurma = (d: DadosTurma) =>
+  requisitar<Turma>('/turmas', {
+    method: 'POST',
+    body: JSON.stringify({
+      idTurma: d.idTurma.trim(),
+      ano: Number(d.ano),
+      nivelEscolar: d.nivelEscolar,
+      tipoEnsino: d.tipoEnsino.trim() || null,
+      periodo: d.periodo || null,
+    }),
+  })

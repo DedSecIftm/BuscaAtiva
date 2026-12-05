@@ -13,6 +13,7 @@ import useUsuarioAtual, { UsuarioAtualContext } from '../usuarios/useUsuarioAtua
 
 function abaDoCaminho(pathname: string, administrador: boolean): string | false {
   if (pathname.startsWith('/alunos')) return '/alunos'
+  if (pathname.startsWith('/turmas')) return '/turmas'
   if (pathname.startsWith('/filas')) return '/filas'
   if (pathname.startsWith('/regras')) return '/regras'
   // Sem a aba de usuários no menu, nenhuma aba fica selecionada nessa tela.
@@ -48,6 +49,7 @@ function Layout({ onSair }: Props) {
             sx={{ order: { xs: 1, sm: 0 }, width: { xs: '100%', sm: 'auto' } }}
           >
             <Tab value="/importar" label="Importar frequências" component={Link} to="/importar" />
+            <Tab value="/turmas" label="Turmas" component={Link} to="/turmas" />
             <Tab value="/alunos" label="Alunos" component={Link} to="/alunos" />
             <Tab value="/filas" label="Filas de envio" component={Link} to="/filas" />
             <Tab value="/regras" label="Regras de irregularidade" component={Link} to="/regras" />
