@@ -136,6 +136,31 @@ public class PendenciaService {
 		return PendenciaResponse.de(pendencia);
 	}
 
+	/** A mensagem do aluno foi enviada: a pendência vai para "Processados". */
+	@Transactional
+	public void aoEnviar(String idDoAluno) {
+		naFila(idDoAluno).ifPresent(Pendencia::concluir);
+	}
+
+	/** A mensagem do aluno falhou de vez: a pendência vai para "Com falha", com o motivo. */
+	@Transactional
+	public void aoFalhar(String idDoAluno, String motivo) {
+		naFila(idDoAluno).ifPresent(p -> p.falhar(motivo));
+	}
+
+	/**
+	 * Alunos que estão na fila de envio ou esperando o responsável: só eles aparecem em preparar envio. Quem foi
+	 * processado, falhou ou foi retirado da fila não aparece.
+	 */
+	public Set<String> idsNaFila() {
+		return new HashSet<>(pendencias
+			.idsDosAlunosComStatus(List.of(StatusDaPendencia.NA_FILA_DE_ENVIO, StatusDaPendencia.AGUARDANDO_RESPONSAVEL)));
+	}
+
+	private java.util.Optional<Pendencia> naFila(String idDoAluno) {
+		return pendencias.findByAlunoIdDoAluno(idDoAluno).filter(p -> p.getStatus() == StatusDaPendencia.NA_FILA_DE_ENVIO);
+	}
+
 	/** Chamado quando um responsável é cadastrado: se o aluno esperava por isso, a mensagem entra na fila de envio. */
 	@Transactional
 	public void responsavelCadastrado(Aluno aluno) {

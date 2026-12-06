@@ -25,12 +25,12 @@ export const FILAS: { status: StatusDaPendencia; rotulo: string; descricao: stri
   {
     status: 'NA_FILA_DE_ENVIO',
     rotulo: 'Na fila de envio',
-    descricao: 'Alunos prontos, esperando o processamento automático.',
+    descricao: 'Alunos importados com responsável cadastrado. Aparecem em Preparar envio; ao enviar, vão para Processados.',
   },
   {
     status: 'FALHOU',
     rotulo: 'Com falha',
-    descricao: 'O processamento falhou. Confira o motivo e tente de novo; as etapas que já deram certo não se repetem.',
+    descricao: 'O envio falhou. Confira o motivo; corrigido o problema, use Tentar de novo e o aluno volta para Preparar envio.',
   },
-  { status: 'ENVIADA', rotulo: 'Processados', descricao: 'Alunos que já passaram por todas as etapas.' },
+  { status: 'ENVIADA', rotulo: 'Processados', descricao: 'Alunos cuja mensagem já foi enviada pelo WhatsApp.' },
 ]

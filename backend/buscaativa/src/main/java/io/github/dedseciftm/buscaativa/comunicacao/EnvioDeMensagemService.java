@@ -7,6 +7,7 @@ import java.util.UUID;
 import io.github.dedseciftm.buscaativa.comunicacao.ResultadoDoEnvio.MotivoDaFalha;
 import io.github.dedseciftm.buscaativa.comunicacao.ResultadoDoEnvio.Natureza;
 import io.github.dedseciftm.buscaativa.dto.MensagemResponse;
+import io.github.dedseciftm.buscaativa.fila.PendenciaService;
 import io.github.dedseciftm.buscaativa.exception.MensagemNaoEncontradaException;
 import io.github.dedseciftm.buscaativa.exception.TransicaoDeStatusInvalidaException;
 import io.github.dedseciftm.buscaativa.model.StatusMensagem;
@@ -46,16 +47,18 @@ public class EnvioDeMensagemService {
 	private final ComunicacaoProperties propriedades;
 	private final TransactionTemplate transacao;
 	private final Clock relogio;
+	private final PendenciaService pendencias;
 
 	public EnvioDeMensagemService(MensagemRepository mensagens, ResponsavelRepository responsaveis,
 			ServicoComunicacao comunicacao, ComunicacaoProperties propriedades, TransactionTemplate transacao,
-			Clock relogio) {
+			Clock relogio, PendenciaService pendencias) {
 		this.mensagens = mensagens;
 		this.responsaveis = responsaveis;
 		this.comunicacao = comunicacao;
 		this.propriedades = propriedades;
 		this.transacao = transacao;
 		this.relogio = relogio;
+		this.pendencias = pendencias;
 	}
 
 	/**
@@ -89,12 +92,14 @@ public class EnvioDeMensagemService {
 		if (mensagem.getStatus() != StatusMensagem.PENDENTE) {
 			throw new TransicaoDeStatusInvalidaException(mensagem.getStatus(), StatusMensagem.ENVIADA);
 		}
-		// O destinatário é o primeiro responsável do aluno por ordem de nome, o mesmo usado na personalização do texto.
-		var telefone = responsaveis.findAllByAlunoIdDoAlunoOrderByNomeAsc(mensagem.getAluno().getIdDoAluno())
-			.stream()
-			.findFirst()
-			.map(r -> r.getTelefone())
-			.orElse(null);
+		// O destinatário é o gravado na mensagem ao registrá-la. Mensagens antigas, sem ele, usam o primeiro responsável do
+		// aluno por ordem de nome.
+		var telefone = mensagem.getDestinatarioTelefone() != null ? mensagem.getDestinatarioTelefone()
+				: responsaveis.findAllByAlunoIdDoAlunoOrderByNomeAsc(mensagem.getAluno().getIdDoAluno())
+					.stream()
+					.findFirst()
+					.map(r -> r.getTelefone())
+					.orElse(null);
 		return new Preparada(mensagem.getConteudo(), telefone);
 	}
 
@@ -116,6 +121,13 @@ public class EnvioDeMensagemService {
 							propriedades.envio().maximoDeTentativas(), agora);
 				}
 			}
+		}
+		// A pendência do aluno acompanha o resultado final da mensagem (Filas: Processados ou Com falha).
+		if (mensagem.getStatus() == StatusMensagem.ENVIADA) {
+			pendencias.aoEnviar(mensagem.getAluno().getIdDoAluno());
+		}
+		else if (mensagem.getStatus() == StatusMensagem.FALHA) {
+			pendencias.aoFalhar(mensagem.getAluno().getIdDoAluno(), mensagem.getErroDeEnvio());
 		}
 		return MensagemResponse.de(mensagem);
 	}
