@@ -1,9 +1,9 @@
 package io.github.dedseciftm.buscaativa.fila;
 
-import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+import io.github.dedseciftm.buscaativa.dto.Pagina;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -28,9 +28,11 @@ public class PendenciaController {
 		this.service = service;
 	}
 
+	/** Itens da fila em páginas de 30 (até 100). */
 	@GetMapping
-	public List<PendenciaResponse> listar(@RequestParam(required = false) StatusDaPendencia status) {
-		return service.listar(status);
+	public Pagina<PendenciaResponse> listar(@RequestParam(required = false) StatusDaPendencia status,
+			@RequestParam(required = false) Integer pagina, @RequestParam(required = false) Integer tamanho) {
+		return service.pagina(status, pagina, tamanho);
 	}
 
 	/** Quantos itens há em cada fila; as filas vazias aparecem com zero. */

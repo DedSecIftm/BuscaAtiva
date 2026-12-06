@@ -31,6 +31,11 @@ public interface ResponsavelRepository extends JpaRepository<Responsavel, UUID> 
 
 	@Query("""
 			select r.aluno.idDoAluno as idDoAluno, count(r) as total from Responsavel r
+			where r.aluno.idDoAluno in :ids group by r.aluno.idDoAluno""")
+	List<ContagemPorAluno> contarDosAlunos(@Param("ids") java.util.Collection<String> ids);
+
+	@Query("""
+			select r.aluno.idDoAluno as idDoAluno, count(r) as total from Responsavel r
 			where r.aluno.turma.idTurma = :idTurma group by r.aluno.idDoAluno""")
 	List<ContagemPorAluno> contarPorAlunoDaTurma(@Param("idTurma") String idTurma);
 

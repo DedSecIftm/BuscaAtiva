@@ -79,14 +79,15 @@ class ListagemDeAlunosTests {
 		var estatisticas = fabrica.unwrap(SessionFactory.class).getStatistics();
 		estatisticas.clear();
 
-		mvc.perform(get("/api/alunos"))
+		mvc.perform(get("/api/alunos").param("tamanho", "100").param("busca", "Aluno 0 "))
 			.andExpect(status().isOk())
-			.andExpect(jsonPath("$", hasSize(TURMAS * ALUNOS_POR_TURMA)))
-			.andExpect(jsonPath("$[?(@.idDoAluno == 'LA0-0')].quantidadeResponsaveis").value(1))
-			.andExpect(jsonPath("$[?(@.idDoAluno == 'LA0-1')].quantidadeResponsaveis").value(0));
+			.andExpect(jsonPath("$.total").value(ALUNOS_POR_TURMA))
+			.andExpect(jsonPath("$.itens", hasSize(ALUNOS_POR_TURMA)))
+			.andExpect(jsonPath("$.itens[?(@.idDoAluno == 'LA0-0')].quantidadeResponsaveis").value(1))
+			.andExpect(jsonPath("$.itens[?(@.idDoAluno == 'LA0-1')].quantidadeResponsaveis").value(0));
 
 		long consultas = estatisticas.getPrepareStatementCount();
-		assertTrue(consultas <= 5, "A listagem de " + (TURMAS * ALUNOS_POR_TURMA) + " alunos fez " + consultas
+		assertTrue(consultas <= 5, "A listagem de " + ALUNOS_POR_TURMA + " alunos fez " + consultas
 				+ " consultas ao banco; esperado no máximo 5.");
 	}
 
@@ -124,9 +125,9 @@ class ListagemDeAlunosTests {
 		var estatisticas = fabrica.unwrap(SessionFactory.class).getStatistics();
 		estatisticas.clear();
 
-		mvc.perform(get("/api/alunos").param("idTurma", "LT-X"))
+		mvc.perform(get("/api/alunos").param("idTurma", "LT-X").param("tamanho", "100"))
 			.andExpect(status().isOk())
-			.andExpect(jsonPath("$", hasSize(ALUNOS_POR_TURMA)));
+			.andExpect(jsonPath("$.itens", hasSize(ALUNOS_POR_TURMA)));
 
 		long consultas = estatisticas.getPrepareStatementCount();
 		assertTrue(consultas <= 5, "A listagem da turma fez " + consultas + " consultas; esperado no máximo 5.");
