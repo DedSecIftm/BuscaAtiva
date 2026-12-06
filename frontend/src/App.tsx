@@ -6,6 +6,7 @@ import Alunos from './pages/Alunos.tsx'
 import CadastrarUsuario from './pages/CadastrarUsuario.tsx'
 import Filas from './pages/Filas.tsx'
 import ImportarFrequencias from './pages/ImportarFrequencias.tsx'
+import ModelosDeMensagem from './pages/ModelosDeMensagem.tsx'
 import PrepararEnvio from './pages/PrepararEnvio.tsx'
 import RegrasIrregularidade from './pages/RegrasIrregularidade.tsx'
 import Turmas from './pages/Turmas.tsx'
@@ -34,6 +35,7 @@ function App() {
         <Route path="envio" element={<PrepararEnvio />} />
         <Route path="filas" element={<Filas />} />
         <Route path="regras" element={<RegrasIrregularidade />} />
+        <Route path="modelos" element={<ModelosDeMensagem />} />
         <Route path="usuarios/novo" element={<CadastrarUsuario />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
