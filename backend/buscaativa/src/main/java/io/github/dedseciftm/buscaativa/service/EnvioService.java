@@ -9,6 +9,8 @@ import java.util.Map;
 import java.util.UUID;
 
 import io.github.dedseciftm.buscaativa.comunicacao.EnvioEmSegundoPlano;
+import io.github.dedseciftm.buscaativa.dto.AndamentoDoEnvioResponse;
+import io.github.dedseciftm.buscaativa.fila.PendenciaService;
 import io.github.dedseciftm.buscaativa.dto.ConfirmacaoDeEnvioRequest;
 import io.github.dedseciftm.buscaativa.dto.ConfirmacaoDeEnvioResponse;
 import io.github.dedseciftm.buscaativa.dto.ConfirmacaoDeEnvioResponse.Ignorado;
@@ -23,6 +25,7 @@ import io.github.dedseciftm.buscaativa.exception.PersonalizacaoImpossivelExcepti
 import io.github.dedseciftm.buscaativa.model.Importacao;
 import io.github.dedseciftm.buscaativa.model.Mensagem;
 import io.github.dedseciftm.buscaativa.model.RegraIrregularidade;
+import io.github.dedseciftm.buscaativa.model.StatusMensagem;
 import io.github.dedseciftm.buscaativa.repository.AlunoRepository;
 import io.github.dedseciftm.buscaativa.repository.FrequenciaImportadaRepository;
 import io.github.dedseciftm.buscaativa.repository.ImportacaoRepository;
@@ -59,11 +62,12 @@ public class EnvioService {
 	private final MensagemRepository mensagens;
 	private final PersonalizacaoService personalizacao;
 	private final EnvioEmSegundoPlano envioEmSegundoPlano;
+	private final PendenciaService pendencias;
 
 	public EnvioService(ImportacaoRepository importacoes, FrequenciaImportadaRepository frequencias,
 			RegraRepository regras, ResponsavelRepository responsaveis, AlunoRepository alunos,
 			ModeloMensagemRepository modelos, MensagemRepository mensagens, PersonalizacaoService personalizacao,
-			EnvioEmSegundoPlano envioEmSegundoPlano) {
+			EnvioEmSegundoPlano envioEmSegundoPlano, PendenciaService pendencias) {
 		this.importacoes = importacoes;
 		this.frequencias = frequencias;
 		this.regras = regras;
@@ -73,9 +77,10 @@ public class EnvioService {
 		this.mensagens = mensagens;
 		this.personalizacao = personalizacao;
 		this.envioEmSegundoPlano = envioEmSegundoPlano;
+		this.pendencias = pendencias;
 	}
 
-	/** Alunos irregulares da importação informada ou, sem ela, da mais recente. */
+	/** Alunos da fila de envio da importação informada ou, sem ela, da mais recente, que se enquadram em alguma regra ativa. */
 	public IrregularesResponse irregulares(UUID idImportacao) {
 		Importacao importacao = idImportacao == null
 				? importacoes.findAllByOrderByDataHoraDesc().stream().findFirst().orElse(null)
@@ -90,12 +95,18 @@ public class EnvioService {
 		responsaveis.contarPorAluno().forEach(c -> totais.put(c.getIdDoAluno(), c.getTotal()));
 
 		var lista = new ArrayList<IrregularResponse>();
+		// Só entra quem está na fila: processado, com falha ou retirado da fila sai da lista, e volta se for reenfileirado.
+		var naFila = pendencias.idsNaFila();
 		for (var f : frequencias.doEnvio(importacao.getId())) {
+			if (!naFila.contains(f.getAluno().getIdDoAluno())) {
+				continue;
+			}
 			var enquadradas = regrasAtivas.stream()
 				.filter(r -> f.getFaltas() >= r.getQuantidadeFaltas())
 				.map(r -> new RegraDoAluno(r.getId(), r.getNome()))
 				.toList();
-			if (!enquadradas.isEmpty()) {
+			// Sem nenhuma regra ativa, todos os alunos da fila entram (com a lista de regras vazia).
+			if (regrasAtivas.isEmpty() || !enquadradas.isEmpty()) {
 				var aluno = f.getAluno();
 				lista.add(new IrregularResponse(aluno.getIdDoAluno(), aluno.getNome(), aluno.getTurma().getIdTurma(),
 						f.getFaltas(), f.getPercentualPresenca(), enquadradas,
@@ -162,13 +173,40 @@ public class EnvioService {
 				ignorados.add(new Ignorado(id, "Sem responsável cadastrado."));
 			}
 			else {
-				criar.add(new Mensagem(aluno, modelo.getRegra(), item.conteudo().trim()));
+				var destinatario = responsaveis.findAllByAlunoIdDoAlunoOrderByNomeAsc(id).stream().findFirst().orElse(null);
+				criar.add(new Mensagem(aluno, modelo.getRegra(), item.conteudo().trim(), destinatario));
 			}
 		}
 		var salvas = mensagens.saveAll(criar);
+		var ids = salvas.stream().map(Mensagem::getId).toList();
 		// Confirmar é a autorização do usuário: depois que a transação grava, só estas mensagens entram na fila de envio.
-		enviarDepoisDeGravar(salvas.stream().map(Mensagem::getId).toList());
-		return new ConfirmacaoDeEnvioResponse(criar.size(), ignorados);
+		enviarDepoisDeGravar(ids);
+		return new ConfirmacaoDeEnvioResponse(criar.size(), ids, ignorados);
+	}
+
+	/** Situação atual das mensagens informadas: contagem por status e as que tiveram problema. */
+	public AndamentoDoEnvioResponse andamento(List<UUID> ids) {
+		var lista = mensagens.buscarComAluno(ids);
+		int[] contagem = new int[StatusMensagem.values().length];
+		var comProblema = new ArrayList<AndamentoDoEnvioResponse.ComProblema>();
+		var idsPendentes = new ArrayList<UUID>();
+		for (var m : lista) {
+			contagem[m.getStatus().ordinal()]++;
+			if (m.getStatus() == StatusMensagem.PENDENTE) {
+				idsPendentes.add(m.getId());
+			}
+			boolean falhou = m.getStatus() == StatusMensagem.FALHA;
+			boolean paradaComErro = m.getStatus() == StatusMensagem.PENDENTE && m.getErroDeEnvio() != null;
+			if (falhou || paradaComErro) {
+				comProblema.add(new AndamentoDoEnvioResponse.ComProblema(m.getId(), m.getAluno().getIdDoAluno(),
+						m.getAluno().getNome(), m.getStatus(), m.getErroDeEnvio(), m.getTentativasDeEnvio()));
+			}
+		}
+		comProblema.sort(Comparator.comparing(AndamentoDoEnvioResponse.ComProblema::nomeDoAluno));
+		int pendentes = contagem[StatusMensagem.PENDENTE.ordinal()];
+		return new AndamentoDoEnvioResponse(lista.size(), pendentes, contagem[StatusMensagem.ENVIADA.ordinal()],
+				contagem[StatusMensagem.ENTREGUE.ordinal()], contagem[StatusMensagem.FALHA.ordinal()],
+				contagem[StatusMensagem.CANCELADA.ordinal()], pendentes == 0, comProblema, idsPendentes);
 	}
 
 	private void enviarDepoisDeGravar(List<UUID> ids) {
