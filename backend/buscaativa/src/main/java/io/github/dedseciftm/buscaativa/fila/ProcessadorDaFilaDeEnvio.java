@@ -8,12 +8,16 @@ import java.util.UUID;
 import io.github.dedseciftm.buscaativa.repository.ResponsavelRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
- * Consome a fila de envio em segundo plano, passando cada aluno por todas as {@link EtapaDeProcessamento} na ordem.
+ * Consome a fila de envio em segundo plano, quando ligado com {@code fila.envio.processar=true}. Por padrão fica
+ * desligado: o envio real é feito pela tela de preparar envio, e a pendência acompanha o resultado da mensagem
+ * ({@link PendenciaService#aoEnviar} e {@link PendenciaService#aoFalhar}). Sem nenhuma etapa configurada, ligar isto
+ * concluiria todo mundo sem enviar nada. Quando existir, passando cada aluno por todas as {@link EtapaDeProcessamento} na ordem.
  * O que acontece com o aluno é decidido pelas etapas; aqui só se cuida do fluxo da fila.
  *
  * <p>
@@ -22,6 +26,7 @@ import org.springframework.transaction.support.TransactionTemplate;
  * e própria, de modo que uma falha em um aluno não afeta os demais.
  */
 @Component
+@ConditionalOnProperty(name = "fila.envio.processar", havingValue = "true")
 public class ProcessadorDaFilaDeEnvio {
 
 	private static final Logger log = LoggerFactory.getLogger(ProcessadorDaFilaDeEnvio.class);

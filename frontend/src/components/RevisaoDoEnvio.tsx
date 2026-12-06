@@ -12,6 +12,7 @@ import Stack from '@mui/material/Stack'
 import TextField from '@mui/material/TextField'
 import Typography from '@mui/material/Typography'
 import { confirmarEnvio, gerarPrevias } from '../envio/api.ts'
+import AndamentoDoEnvio from './AndamentoDoEnvio.tsx'
 import { LIMITE_DA_MENSAGEM } from '../envio/tipos.ts'
 import type { ConfirmacaoDeEnvio, Previa } from '../envio/tipos.ts'
 
@@ -86,6 +87,7 @@ function RevisaoDoEnvio({ idModelo, tituloDoModelo, idsDosAlunos, onFechar, onCo
               {resultado.criadas} {resultado.criadas === 1 ? 'mensagem registrada' : 'mensagens registradas'} para envio pelo
               WhatsApp aos responsáveis.
             </Alert>
+            {resultado.idsDasMensagens.length > 0 && <AndamentoDoEnvio ids={resultado.idsDasMensagens} />}
             {resultado.ignorados.length > 0 && (
               <Alert severity="warning">
                 {resultado.ignorados.length} {resultado.ignorados.length === 1 ? 'aluno ficou' : 'alunos ficaram'} de fora:{' '}

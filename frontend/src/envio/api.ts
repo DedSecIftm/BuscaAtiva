@@ -1,5 +1,5 @@
 import { fetchAutenticado } from '../autenticacao/fetchAutenticado.ts'
-import type { ConfirmacaoDeEnvio, ItemDeEnvio, Irregulares, ModeloDeMensagem, Previa } from './tipos.ts'
+import type { AndamentoDoEnvio, ConfirmacaoDeEnvio, ItemDeEnvio, Irregulares, ModeloDeMensagem, Previa } from './tipos.ts'
 
 async function requisitar<T>(caminho: string, opcoes: RequestInit = {}): Promise<T> {
   let resposta: Response
@@ -28,3 +28,9 @@ export const gerarPrevias = (idModelo: string, idsDosAlunos: string[]) =>
 
 export const confirmarEnvio = (idModelo: string, itens: ItemDeEnvio[]) =>
   requisitar<ConfirmacaoDeEnvio>('/envio/confirmar', { method: 'POST', body: JSON.stringify({ idModelo, itens }) })
+
+export const consultarAndamento = (ids: string[]) =>
+  requisitar<AndamentoDoEnvio>('/envio/andamento', { method: 'POST', body: JSON.stringify({ ids }) })
+
+// Tenta de novo uma mensagem que ficou pendente ou falhou (o servidor só aceita as pendentes).
+export const reenviarMensagem = (id: string) => requisitar<unknown>(`/mensagens/${encodeURIComponent(id)}/enviar`, { method: 'POST' })

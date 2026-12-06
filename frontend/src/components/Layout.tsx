@@ -7,6 +7,7 @@ import Toolbar from '@mui/material/Toolbar'
 import Typography from '@mui/material/Typography'
 import LogoutOutlinedIcon from '@mui/icons-material/LogoutOutlined'
 import { Link, Outlet, useLocation } from 'react-router'
+import { FaixaDoWhatsapp, IndicadorDoWhatsapp, useStatusDoWhatsapp } from './FaixaDoWhatsapp.tsx'
 import useArquivosImportados from '../importacao/useArquivosImportados.ts'
 import { ehAdministrador } from '../usuarios/tipos.ts'
 import useUsuarioAtual, { UsuarioAtualContext } from '../usuarios/useUsuarioAtual.ts'
@@ -16,7 +17,8 @@ function abaDoCaminho(pathname: string, administrador: boolean): string | false 
   if (pathname.startsWith('/turmas')) return '/turmas'
   if (pathname.startsWith('/envio')) return '/envio'
   if (pathname.startsWith('/filas')) return '/filas'
-  if (pathname.startsWith('/regras')) return '/regras'
+  if (pathname.startsWith('/mensagens')) return '/mensagens'
+  // if (pathname.startsWith('/regras')) return '/regras'
   // Sem a aba de usuários no menu, nenhuma aba fica selecionada nessa tela.
   if (pathname.startsWith('/usuarios')) return administrador ? '/usuarios' : false
   return '/importar'
@@ -32,6 +34,7 @@ function Layout({ onSair }: Props) {
   const estadoDoUsuario = useUsuarioAtual(onSair)
   const administrador = ehAdministrador(estadoDoUsuario.usuario)
   const abaAtual = abaDoCaminho(pathname, administrador)
+  const whatsapp = useStatusDoWhatsapp()
 
   return (
     <>
@@ -54,14 +57,17 @@ function Layout({ onSair }: Props) {
             <Tab value="/alunos" label="Alunos" component={Link} to="/alunos" />
             <Tab value="/envio" label="Preparar envio" component={Link} to="/envio" />
             <Tab value="/filas" label="Filas de envio" component={Link} to="/filas" />
-            <Tab value="/regras" label="Regras de irregularidade" component={Link} to="/regras" />
+            <Tab value="/mensagens" label="Mensagens" component={Link} to="/mensagens" />
+            {/* <Tab value="/regras" label="Regras de irregularidade" component={Link} to="/regras" /> */}
             {administrador && <Tab value="/usuarios" label="Usuários" component={Link} to="/usuarios/novo" />}
           </Tabs>
-          <Button color="inherit" startIcon={<LogoutOutlinedIcon />} onClick={onSair} sx={{ ml: 'auto' }}>
+          <IndicadorDoWhatsapp status={whatsapp} />
+          <Button color="inherit" startIcon={<LogoutOutlinedIcon />} onClick={onSair} sx={{ ml: whatsapp ? 0 : 'auto' }}>
             Sair
           </Button>
         </Toolbar>
       </AppBar>
+      <FaixaDoWhatsapp status={whatsapp} />
       <Container maxWidth="md" sx={{ py: 4 }}>
         <UsuarioAtualContext value={estadoDoUsuario}>
           <Outlet context={arquivos} />

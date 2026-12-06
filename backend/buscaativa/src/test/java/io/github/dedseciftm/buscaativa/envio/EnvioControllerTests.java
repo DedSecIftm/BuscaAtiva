@@ -72,6 +72,8 @@ class EnvioControllerTests {
 	private ModeloMensagemRepository modelos;
 	@Autowired
 	private MensagemRepository mensagens;
+	@Autowired
+	private io.github.dedseciftm.buscaativa.fila.PendenciaRepository pendencias;
 
 	private Importacao importacao;
 	private RegraIrregularidade regra3;
@@ -102,6 +104,9 @@ class EnvioControllerTests {
 		novo.setAtivo(ativo);
 		var aluno = alunos.save(novo);
 		frequencias.save(new FrequenciaImportada(importacao, aluno, 2, new BigDecimal("80.00"), faltas, false));
+		pendencias.save(new io.github.dedseciftm.buscaativa.fila.Pendencia(aluno, faltas, new BigDecimal("80.00"),
+				comResponsavel ? io.github.dedseciftm.buscaativa.fila.StatusDaPendencia.NA_FILA_DE_ENVIO
+						: io.github.dedseciftm.buscaativa.fila.StatusDaPendencia.AGUARDANDO_RESPONSAVEL));
 		if (comResponsavel) {
 			responsaveis.save(new Responsavel(aluno, "Resp " + nome.split(" ")[0], "Mãe", "34999991234", null));
 		}
@@ -123,6 +128,39 @@ class EnvioControllerTests {
 			.andExpect(jsonPath("$.alunos[1].regras", hasSize(1)))
 			.andExpect(jsonPath("$.alunos[1].regras[0].nome").value("Pelo menos 3"))
 			.andExpect(jsonPath("$.alunos[1].quantidadeResponsaveis").value(0));
+	}
+
+	@Test
+	void quemJaFoiProcessadoOuRetiradoDaFilaSaiDaListaDePrepararEnvio() throws Exception {
+		var ana = pendencias.findByAlunoIdDoAluno("E-A").orElseThrow();
+		ana.concluir();
+		pendencias.saveAndFlush(ana);
+
+		mvc.perform(get(URL + "/irregulares").param("idImportacao", importacao.getId().toString()))
+			.andExpect(jsonPath("$.alunos", hasSize(1)))
+			.andExpect(jsonPath("$.alunos[0].idDoAluno").value("E-C"));
+	}
+
+	@Test
+	void alunoRetiradoDaFilaSaiDaListaDePrepararEnvio() throws Exception {
+		pendencias.delete(pendencias.findByAlunoIdDoAluno("E-A").orElseThrow());
+		pendencias.flush();
+
+		mvc.perform(get(URL + "/irregulares").param("idImportacao", importacao.getId().toString()))
+			.andExpect(jsonPath("$.alunos", hasSize(1)))
+			.andExpect(jsonPath("$.alunos[0].idDoAluno").value("E-C"));
+	}
+
+	@Test
+	void semNenhumaRegraAtivaTodosOsAlunosDaFilaEntram() throws Exception {
+		regra3.setAtiva(false);
+		regra9.setAtiva(false);
+		regras.saveAllAndFlush(java.util.List.of(regra3, regra9));
+
+		// E-D é inativo e não entra; B (2 faltas) entra mesmo sem se enquadrar em regra alguma.
+		mvc.perform(get(URL + "/irregulares").param("idImportacao", importacao.getId().toString()))
+			.andExpect(jsonPath("$.alunos", hasSize(3)))
+			.andExpect(jsonPath("$.alunos[?(@.idDoAluno=='E-B')].regras[0]", hasSize(0)));
 	}
 
 	@Test
@@ -191,6 +229,7 @@ class EnvioControllerTests {
 				""".formatted(modelo.getId())))
 			.andExpect(status().isOk())
 			.andExpect(jsonPath("$.criadas").value(1))
+			.andExpect(jsonPath("$.idsDasMensagens", hasSize(1)))
 			.andExpect(jsonPath("$.ignorados", hasSize(3)))
 			.andExpect(jsonPath("$.ignorados[0].idDoAluno").value("E-C"))
 			.andExpect(jsonPath("$.ignorados[1].motivo").value("Aluno inativo."));
@@ -200,6 +239,38 @@ class EnvioControllerTests {
 		assertThat(criadas.get(0).getConteudo()).isEqualTo("Texto revisado pela coordenação.");
 		assertThat(criadas.get(0).getStatus()).isEqualTo(StatusMensagem.PENDENTE);
 		assertThat(criadas.get(0).getRegra().getId()).isEqualTo(regra3.getId());
+		assertThat(criadas.get(0).getDestinatarioNome()).startsWith("Resp ");
+		assertThat(criadas.get(0).getDestinatarioTelefone()).isEqualTo("34999991234");
+	}
+
+	@Test
+	void andamentoContaPorStatusEListaOsProblemas() throws Exception {
+		var ana = alunos.findById("E-A").orElseThrow();
+		var enviada = new io.github.dedseciftm.buscaativa.model.Mensagem(ana, regra3, "Enviada");
+		enviada.registrarEnvio("WA-1", Instant.now());
+		var falhou = new io.github.dedseciftm.buscaativa.model.Mensagem(ana, regra3, "Falhou");
+		falhou.registrarFalha("O número não tem WhatsApp.", true, 3, Instant.now());
+		var parada = new io.github.dedseciftm.buscaativa.model.Mensagem(ana, regra3, "Parada");
+		parada.registrarProblemaDeConfiguracao("WhatsApp desconectado.");
+		var nova = new io.github.dedseciftm.buscaativa.model.Mensagem(ana, regra3, "Nova");
+		mensagens.saveAll(java.util.List.of(enviada, falhou, parada, nova));
+
+		mvc.perform(post(URL + "/andamento").contentType(MediaType.APPLICATION_JSON).content("""
+				{ "ids": ["%s", "%s", "%s", "%s", "%s"] }
+				""".formatted(enviada.getId(), falhou.getId(), parada.getId(), nova.getId(), UUID.randomUUID())))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.total").value(4))
+			.andExpect(jsonPath("$.pendentes").value(2))
+			.andExpect(jsonPath("$.enviadas").value(1))
+			.andExpect(jsonPath("$.falhas").value(1))
+			.andExpect(jsonPath("$.concluido").value(false))
+			.andExpect(jsonPath("$.idsPendentes", hasSize(2)))
+			.andExpect(jsonPath("$.comProblema", hasSize(2)))
+			.andExpect(jsonPath("$.comProblema[0].nomeDoAluno").value("Ana Lima"))
+			.andExpect(jsonPath("$.comProblema[?(@.status=='FALHA')].erro").value("O número não tem WhatsApp."));
+
+		mvc.perform(post(URL + "/andamento").contentType(MediaType.APPLICATION_JSON).content("{ \"ids\": [] }"))
+			.andExpect(status().isBadRequest());
 	}
 
 	@Test
