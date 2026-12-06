@@ -1,6 +1,7 @@
 package io.github.dedseciftm.buscaativa.repository;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 
 import io.github.dedseciftm.buscaativa.model.Mensagem;
@@ -44,6 +45,6 @@ public interface MensagemRepository extends JpaRepository<Mensagem, UUID> {
 			  and (m.ultimaTentativaEm is null or m.ultimaTentativaEm < :tentadasAntesDe)
 			order by m.criadoEm, m.id""")
 	List<UUID> idsParaEnviar(@Param("tentadasAntesDe") java.time.Instant tentadasAntesDe,
-			org.springframework.data.domain.Pageable limite);
+							 org.springframework.data.domain.Pageable limite);
 
 }
