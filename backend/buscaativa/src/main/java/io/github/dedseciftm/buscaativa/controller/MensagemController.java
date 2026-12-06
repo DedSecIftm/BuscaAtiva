@@ -1,15 +1,17 @@
 package io.github.dedseciftm.buscaativa.controller;
 
 import java.net.URI;
-import java.util.List;
+import java.time.LocalDate;
 import java.util.UUID;
 
 import io.github.dedseciftm.buscaativa.dto.MensagemRequest;
 import io.github.dedseciftm.buscaativa.dto.MensagemResponse;
 import io.github.dedseciftm.buscaativa.dto.MensagemStatusRequest;
+import io.github.dedseciftm.buscaativa.dto.Pagina;
 import io.github.dedseciftm.buscaativa.model.StatusMensagem;
 import io.github.dedseciftm.buscaativa.service.MensagemService;
 import jakarta.validation.Valid;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -30,10 +32,19 @@ public class MensagemController {
 		this.service = service;
 	}
 
+	/**
+	 * Mensagens em páginas de 30 (até 100), da mais recente para a mais antiga. Filtros opcionais: {@code idAluno}
+	 * (matrícula), {@code busca} (trecho do nome ou da matrícula), {@code idRegra}, {@code status} e o período de criação
+	 * {@code de} e {@code ate} (AAAA-MM-DD, ambos inclusive).
+	 */
 	@GetMapping
-	public List<MensagemResponse> listar(@RequestParam(required = false) String idAluno,
-			@RequestParam(required = false) UUID idRegra, @RequestParam(required = false) StatusMensagem status) {
-		return service.listar(idAluno, idRegra, status);
+	public Pagina<MensagemResponse> listar(@RequestParam(required = false) String idAluno,
+			@RequestParam(required = false) String busca, @RequestParam(required = false) UUID idRegra,
+			@RequestParam(required = false) StatusMensagem status,
+			@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate de,
+			@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate ate,
+			@RequestParam(required = false) Integer pagina, @RequestParam(required = false) Integer tamanho) {
+		return service.listar(idAluno, busca, idRegra, status, de, ate, pagina, tamanho);
 	}
 
 	@GetMapping("/{id}")

@@ -5,6 +5,7 @@ import ProtectedRoute from './components/ProtectedRoute/ProtectedRoute.tsx'
 import Alunos from './pages/Alunos.tsx'
 import CadastrarUsuario from './pages/CadastrarUsuario.tsx'
 import Filas from './pages/Filas.tsx'
+import Mensagens from './pages/Mensagens.tsx'
 import ImportarFrequencias from './pages/ImportarFrequencias.tsx'
 import PrepararEnvio from './pages/PrepararEnvio.tsx'
 import RegrasIrregularidade from './pages/RegrasIrregularidade.tsx'
@@ -33,6 +34,7 @@ function App() {
         <Route path="turmas" element={<Turmas />} />
         <Route path="envio" element={<PrepararEnvio />} />
         <Route path="filas" element={<Filas />} />
+        <Route path="mensagens" element={<Mensagens />} />
         <Route path="regras" element={<RegrasIrregularidade />} />
         <Route path="usuarios/novo" element={<CadastrarUsuario />} />
       </Route>

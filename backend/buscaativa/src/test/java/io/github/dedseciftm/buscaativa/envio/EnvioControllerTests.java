@@ -200,6 +200,8 @@ class EnvioControllerTests {
 		assertThat(criadas.get(0).getConteudo()).isEqualTo("Texto revisado pela coordenação.");
 		assertThat(criadas.get(0).getStatus()).isEqualTo(StatusMensagem.PENDENTE);
 		assertThat(criadas.get(0).getRegra().getId()).isEqualTo(regra3.getId());
+		assertThat(criadas.get(0).getDestinatarioNome()).startsWith("Resp ");
+		assertThat(criadas.get(0).getDestinatarioTelefone()).isEqualTo("34999991234");
 	}
 
 	@Test

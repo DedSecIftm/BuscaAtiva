@@ -156,7 +156,8 @@ public class EnvioService {
 				ignorados.add(new Ignorado(id, "Sem responsável cadastrado."));
 			}
 			else {
-				criar.add(new Mensagem(aluno, modelo.getRegra(), item.conteudo().trim()));
+				var destinatario = responsaveis.findAllByAlunoIdDoAlunoOrderByNomeAsc(id).stream().findFirst().orElse(null);
+				criar.add(new Mensagem(aluno, modelo.getRegra(), item.conteudo().trim(), destinatario));
 			}
 		}
 		mensagens.saveAll(criar);
