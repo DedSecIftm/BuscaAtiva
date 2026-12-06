@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import Alert from '@mui/material/Alert'
 import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
@@ -23,6 +23,9 @@ import EditOutlinedIcon from '@mui/icons-material/EditOutlined'
 import RestoreOutlinedIcon from '@mui/icons-material/RestoreOutlined'
 import VisibilityOutlinedIcon from '@mui/icons-material/VisibilityOutlined'
 import DetalhesAluno from '../components/DetalhesAluno.tsx'
+import Paginador from '../components/Paginador.tsx'
+import { paginaVazia } from '../comum/paginacao.ts'
+import type { Pagina } from '../comum/paginacao.ts'
 import FormularioAluno from '../components/FormularioAluno.tsx'
 import {
   atualizarAluno,
@@ -37,31 +40,52 @@ import type { Aluno, DadosAluno, Turma } from '../alunos/tipos.ts'
 type Situacao = 'ativos' | 'inativos' | 'todos'
 type Edicao = null | 'novo' | Aluno
 
-const porNome = (a: Aluno, b: Aluno) => a.nome.localeCompare(b.nome, 'pt-BR')
-
 function Alunos() {
-  const [alunos, setAlunos] = useState<Aluno[]>([])
+  const [dados, setDados] = useState<Pagina<Aluno>>(paginaVazia)
+  const alunos = dados.itens
   const [turmas, setTurmas] = useState<Turma[]>([])
   const [carregando, setCarregando] = useState(true)
   const [erro, setErro] = useState<string | null>(null)
   const [erroDeAcao, setErroDeAcao] = useState<string | null>(null)
   const [busca, setBusca] = useState('')
+  const [buscaAplicada, setBuscaAplicada] = useState('')
+  const [pagina, setPagina] = useState(0)
   const [turma, setTurma] = useState('')
   const [situacao, setSituacao] = useState<Situacao>('ativos')
   const [selecionado, setSelecionado] = useState<string | null>(null)
   const [edicao, setEdicao] = useState<Edicao>(null)
 
-  function carregar() {
-    Promise.all([listarAlunos(), listarTurmas()])
-      .then(([a, t]) => {
-        setAlunos(a)
-        setTurmas(t)
+  const carregar = useCallback(() => {
+    listarAlunos({ busca: buscaAplicada, idTurma: turma, situacao, pagina })
+      .then((p) => {
+        // Se a última página esvaziou (por exemplo, após inativar o único aluno dela), volta uma página.
+        if (p.itens.length === 0 && p.pagina > 0) setPagina(Math.max(p.totalDePaginas - 1, 0))
+        else setDados(p)
+        setErro(null)
       })
       .catch((e: Error) => setErro(e.message))
       .finally(() => setCarregando(false))
-  }
+  }, [buscaAplicada, turma, situacao, pagina])
 
-  useEffect(carregar, [])
+  useEffect(() => {
+    listarTurmas()
+      .then(setTurmas)
+      .catch((e: Error) => setErro(e.message))
+  }, [])
+
+  useEffect(() => {
+    setCarregando(true)
+    carregar()
+  }, [carregar])
+
+  // A busca só vai ao servidor depois que a pessoa para de digitar.
+  useEffect(() => {
+    const temporizador = window.setTimeout(() => {
+      setBuscaAplicada(busca)
+      setPagina(0)
+    }, 400)
+    return () => window.clearTimeout(temporizador)
+  }, [busca])
 
   function tentarNovamente() {
     setCarregando(true)
@@ -69,13 +93,11 @@ function Alunos() {
     carregar()
   }
 
-  function substituir(salvo: Aluno) {
-    setAlunos((atuais) => [...atuais.filter((a) => a.idDoAluno !== salvo.idDoAluno), salvo].sort(porNome))
-  }
-
-  async function salvar(dados: DadosAluno) {
-    substituir(edicao === 'novo' ? await criarAluno(dados) : await atualizarAluno(dados.idDoAluno, dados))
+  async function salvar(valores: DadosAluno) {
+    if (edicao === 'novo') await criarAluno(valores)
+    else await atualizarAluno(valores.idDoAluno, valores)
     setEdicao(null)
+    carregar()
   }
 
   async function alternarSituacao(aluno: Aluno) {
@@ -86,19 +108,13 @@ function Alunos() {
     if (!window.confirm(pergunta)) return
     setErroDeAcao(null)
     try {
-      substituir(inativando ? await inativarAluno(aluno.idDoAluno) : await reativarAluno(aluno.idDoAluno))
+      await (inativando ? inativarAluno(aluno.idDoAluno) : reativarAluno(aluno.idDoAluno))
+      carregar()
     } catch (e) {
       setErroDeAcao((e as Error).message)
     }
   }
 
-  const termo = busca.trim().toLowerCase()
-  const filtrados = alunos.filter(
-    (a) =>
-      (!turma || a.turma.idTurma === turma) &&
-      (situacao === 'todos' || (situacao === 'ativos') === a.ativo) &&
-      `${a.nome} ${a.idDoAluno}`.toLowerCase().includes(termo),
-  )
   const aluno = alunos.find((a) => a.idDoAluno === selecionado)
 
   function conteudo() {
@@ -116,11 +132,11 @@ function Alunos() {
         </Alert>
       )
     }
-    if (filtrados.length === 0) {
+    if (alunos.length === 0) {
       return (
         <Paper variant="outlined" sx={{ p: 4, textAlign: 'center' }}>
           <Typography color="text.secondary">
-            {alunos.length === 0
+            {dados.total === 0 && !buscaAplicada && !turma && situacao === 'todos'
               ? 'Nenhum aluno cadastrado. Cadastre um aluno ou importe uma planilha para começar.'
               : 'Nenhum aluno encontrado.'}
           </Typography>
@@ -141,7 +157,7 @@ function Alunos() {
             </TableRow>
           </TableHead>
           <TableBody>
-            {filtrados.map((a) => (
+            {alunos.map((a) => (
               <TableRow key={a.idDoAluno} hover sx={a.ativo ? undefined : { opacity: 0.65 }}>
                 <TableCell>{a.nome}</TableCell>
                 <TableCell>{a.idDoAluno}</TableCell>
@@ -174,6 +190,7 @@ function Alunos() {
             ))}
           </TableBody>
         </Table>
+        <Paginador total={dados.total} pagina={dados.pagina} onMudar={setPagina} />
       </TableContainer>
     )
   }
@@ -190,7 +207,10 @@ function Alunos() {
       </Stack>
       <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
         <TextField label="Buscar por nome ou matrícula" value={busca} onChange={(e) => setBusca(e.target.value)} fullWidth />
-        <TextField select label="Turma" value={turma} onChange={(e) => setTurma(e.target.value)} sx={{ minWidth: 180 }}>
+        <TextField select label="Turma" value={turma} onChange={(e) => {
+            setTurma(e.target.value)
+            setPagina(0)
+          }} sx={{ minWidth: 180 }}>
           <MenuItem value="">Todas</MenuItem>
           {turmas.map((t) => (
             <MenuItem key={t.idTurma} value={t.idTurma}>
@@ -202,7 +222,10 @@ function Alunos() {
           select
           label="Situação"
           value={situacao}
-          onChange={(e) => setSituacao(e.target.value as Situacao)}
+          onChange={(e) => {
+            setSituacao(e.target.value as Situacao)
+            setPagina(0)
+          }}
           sx={{ minWidth: 160 }}
         >
           <MenuItem value="ativos">Ativos</MenuItem>
@@ -224,7 +247,10 @@ function Alunos() {
           aluno={aluno}
           onFechar={() => setSelecionado(null)}
           onQuantidade={(id, quantidade) =>
-            setAlunos((atuais) => atuais.map((a) => (a.idDoAluno === id ? { ...a, quantidadeResponsaveis: quantidade } : a)))
+            setDados((atual) => ({
+              ...atual,
+              itens: atual.itens.map((a) => (a.idDoAluno === id ? { ...a, quantidadeResponsaveis: quantidade } : a)),
+            }))
           }
         />
       )}

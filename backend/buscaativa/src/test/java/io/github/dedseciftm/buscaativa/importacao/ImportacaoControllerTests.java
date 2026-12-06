@@ -185,8 +185,8 @@ class ImportacaoControllerTests {
 			.andExpect(jsonPath("$[?(@.idTurma == '555')].nivelEscolar").value("FUNDAMENTAL"));
 		mvc.perform(get("/api/alunos").param("idTurma", "555"))
 			.andExpect(status().isOk())
-			.andExpect(jsonPath("$", hasSize(1)))
-			.andExpect(jsonPath("$[0].quantidadeResponsaveis").value(0));
+			.andExpect(jsonPath("$.itens", hasSize(1)))
+			.andExpect(jsonPath("$.itens[0].quantidadeResponsaveis").value(0));
 	}
 
 	private static MockMultipartFile xlsx(byte[] conteudo) {

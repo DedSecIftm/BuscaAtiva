@@ -21,6 +21,9 @@ import PersonAddAltOutlinedIcon from '@mui/icons-material/PersonAddAltOutlined'
 import PlaylistRemoveOutlinedIcon from '@mui/icons-material/PlaylistRemoveOutlined'
 import ReplayOutlinedIcon from '@mui/icons-material/ReplayOutlined'
 import DetalhesAluno from '../components/DetalhesAluno.tsx'
+import Paginador from '../components/Paginador.tsx'
+import { paginaVazia } from '../comum/paginacao.ts'
+import type { Pagina } from '../comum/paginacao.ts'
 import { buscarAluno } from '../alunos/api.ts'
 import type { Aluno } from '../alunos/tipos.ts'
 import { listarPendencias, reenfileirar, removerDaFila, resumoDasFilas } from '../filas/api.ts'
@@ -31,17 +34,21 @@ const dataHora = (iso: string) => new Date(iso).toLocaleString('pt-BR', { dateSt
 
 function Filas() {
   const [status, setStatus] = useState<StatusDaPendencia>('AGUARDANDO_RESPONSAVEL')
-  const [itens, setItens] = useState<Pendencia[]>([])
+  const [dados, setDados] = useState<Pagina<Pendencia>>(paginaVazia)
+  const [pagina, setPagina] = useState(0)
+  const itens = dados.itens
   const [resumo, setResumo] = useState<ResumoDasFilas | null>(null)
   const [carregando, setCarregando] = useState(true)
   const [erro, setErro] = useState<string | null>(null)
   const [erroDeAcao, setErroDeAcao] = useState<string | null>(null)
   const [alunoAberto, setAlunoAberto] = useState<Aluno | null>(null)
 
-  const carregar = useCallback((fila: StatusDaPendencia) => {
-    Promise.all([listarPendencias(fila), resumoDasFilas()])
+  const carregar = useCallback((fila: StatusDaPendencia, numero: number) => {
+    Promise.all([listarPendencias(fila, numero), resumoDasFilas()])
       .then(([lista, contagem]) => {
-        setItens(lista)
+        // Se a última página esvaziou (último item retirado), volta uma página.
+        if (lista.itens.length === 0 && lista.pagina > 0) setPagina(Math.max(lista.totalDePaginas - 1, 0))
+        else setDados(lista)
         setResumo(contagem)
         setErro(null)
       })
@@ -49,24 +56,30 @@ function Filas() {
       .finally(() => setCarregando(false))
   }, [])
 
-  // Recarrega ao trocar de fila e a cada 15 s, já que o processamento anda em segundo plano.
+  // Recarrega ao trocar de fila ou de página e a cada 15 s, já que o processamento anda em segundo plano.
   useEffect(() => {
-    carregar(status)
-    const temporizador = window.setInterval(() => carregar(status), 15000)
+    carregar(status, pagina)
+    const temporizador = window.setInterval(() => carregar(status, pagina), 15000)
     return () => window.clearInterval(temporizador)
-  }, [status, carregar])
+  }, [status, pagina, carregar])
 
   function trocarFila(nova: StatusDaPendencia) {
     setCarregando(true)
     setErroDeAcao(null)
+    setPagina(0)
     setStatus(nova)
+  }
+
+  function mudarPagina(nova: number) {
+    setCarregando(true)
+    setPagina(nova)
   }
 
   async function agir(acao: () => Promise<unknown>) {
     setErroDeAcao(null)
     try {
       await acao()
-      carregar(status)
+      carregar(status, pagina)
     } catch (e) {
       setErroDeAcao((e as Error).message)
     }
@@ -88,7 +101,7 @@ function Filas() {
 
   function fecharAluno() {
     setAlunoAberto(null)
-    carregar(status)
+    carregar(status, pagina)
   }
 
   const fila = FILAS.find((f) => f.status === status)!
@@ -129,7 +142,7 @@ function Filas() {
     }
     if (erro) {
       return (
-        <Alert severity="error" action={<Button color="inherit" onClick={() => carregar(status)}>Tentar novamente</Button>}>
+        <Alert severity="error" action={<Button color="inherit" onClick={() => carregar(status, pagina)}>Tentar novamente</Button>}>
           {erro}
         </Alert>
       )
@@ -187,6 +200,7 @@ function Filas() {
             ))}
           </TableBody>
         </Table>
+        <Paginador total={dados.total} pagina={dados.pagina} onMudar={mudarPagina} />
       </TableContainer>
     )
   }

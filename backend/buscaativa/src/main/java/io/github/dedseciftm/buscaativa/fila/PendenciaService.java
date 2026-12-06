@@ -10,6 +10,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
+import io.github.dedseciftm.buscaativa.dto.Pagina;
 import io.github.dedseciftm.buscaativa.exception.PendenciaNaoEncontradaException;
 import io.github.dedseciftm.buscaativa.model.Aluno;
 import io.github.dedseciftm.buscaativa.repository.ResponsavelRepository;
@@ -38,6 +39,11 @@ public class PendenciaService {
 
 	public List<PendenciaResponse> listar(StatusDaPendencia status) {
 		return pendencias.listar(status).stream().map(PendenciaResponse::de).toList();
+	}
+
+	/** Uma página da fila, do item mais antigo para o mais novo. */
+	public Pagina<PendenciaResponse> pagina(StatusDaPendencia status, Integer pagina, Integer tamanho) {
+		return Pagina.de(pendencias.pagina(status, Pagina.solicitar(pagina, tamanho)), PendenciaResponse::de);
 	}
 
 	/** Os alunos já precisam estar salvos. Se um aluno aparece duas vezes, vale a última ocorrência. */

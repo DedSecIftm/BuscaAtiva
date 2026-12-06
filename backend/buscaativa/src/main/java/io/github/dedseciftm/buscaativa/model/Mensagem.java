@@ -72,6 +72,19 @@ public class Mensagem {
 	/** Preenchida quando a mensagem passa para ENVIADA. */
 	private Instant enviadoEm;
 
+	/** Identificador da mensagem no provedor (por exemplo, o id do WhatsApp), para acompanhar a entrega. */
+	@Column(length = 100)
+	private String idNoProvedor;
+
+	/** Motivo da última tentativa que não deu certo; some quando o envio é concluído. */
+	@Column(length = 300)
+	private String erroDeEnvio;
+
+	@Column(nullable = false, columnDefinition = "integer default 0")
+	private int tentativasDeEnvio;
+
+	private Instant ultimaTentativaEm;
+
 	protected Mensagem() {
 	}
 
@@ -132,6 +145,53 @@ public class Mensagem {
 
 	public String getDestinatarioTelefone() {
 		return destinatarioTelefone;
+	}
+
+	/** Registra que o provedor aceitou a mensagem. */
+	public void registrarEnvio(String idNoProvedor, Instant agora) {
+		mudarStatus(StatusMensagem.ENVIADA, agora);
+		this.idNoProvedor = idNoProvedor;
+		this.erroDeEnvio = null;
+		this.tentativasDeEnvio++;
+		this.ultimaTentativaEm = agora;
+	}
+
+	/**
+	 * Registra uma tentativa que não deu certo. Se for definitiva, ou se as tentativas acabaram, a mensagem vai para
+	 * FALHA; senão continua PENDENTE para uma nova tentativa.
+	 */
+	public void registrarFalha(String erro, boolean definitiva, int maximoDeTentativas, Instant agora) {
+		this.tentativasDeEnvio++;
+		this.ultimaTentativaEm = agora;
+		this.erroDeEnvio = cortar(erro);
+		if (definitiva || tentativasDeEnvio >= maximoDeTentativas) {
+			mudarStatus(StatusMensagem.FALHA, agora);
+		}
+	}
+
+	/** Anota um problema de configuração: não conta como tentativa e a mensagem segue pendente. */
+	public void registrarProblemaDeConfiguracao(String erro) {
+		this.erroDeEnvio = cortar(erro);
+	}
+
+	private static String cortar(String texto) {
+		return texto == null ? null : texto.substring(0, Math.min(texto.length(), 300));
+	}
+
+	public String getIdNoProvedor() {
+		return idNoProvedor;
+	}
+
+	public String getErroDeEnvio() {
+		return erroDeEnvio;
+	}
+
+	public int getTentativasDeEnvio() {
+		return tentativasDeEnvio;
+	}
+
+	public Instant getUltimaTentativaEm() {
+		return ultimaTentativaEm;
 	}
 
 	public Instant getEnviadoEm() {

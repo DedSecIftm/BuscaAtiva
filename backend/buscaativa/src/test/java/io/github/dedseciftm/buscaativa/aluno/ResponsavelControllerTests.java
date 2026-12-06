@@ -161,8 +161,8 @@ class ResponsavelControllerTests {
 	void listaAlunosPorTurma() throws Exception {
 		mvc.perform(get("/api/alunos").param("idTurma", "T-TURMA-1"))
 			.andExpect(status().isOk())
-			.andExpect(jsonPath("$", hasSize(1)))
-			.andExpect(jsonPath("$[0].idDoAluno").value(ALUNO));
+			.andExpect(jsonPath("$.itens", hasSize(1)))
+			.andExpect(jsonPath("$.itens[0].idDoAluno").value(ALUNO));
 
 		mvc.perform(get("/api/turmas")).andExpect(status().isOk());
 	}

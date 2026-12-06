@@ -17,7 +17,9 @@ public record MensagemResponse(
 		String conteudo,
 		StatusMensagem status,
 		Instant criadoEm,
-		Instant enviadoEm) {
+		Instant enviadoEm,
+		String erroDeEnvio,
+		int tentativasDeEnvio) {
 
 	/** Quem recebe a mensagem; nulo nas mensagens registradas sem responsável. */
 	public record Destinatario(String nome, String grauParentesco, String telefone) {
@@ -29,7 +31,7 @@ public record MensagemResponse(
 						m.getDestinatarioTelefone());
 		return new MensagemResponse(m.getId(), m.getAluno().getIdDoAluno(), m.getAluno().getNome(),
 				m.getAluno().getTurma().getIdTurma(), destinatario, m.getRegra().getId(), m.getRegra().getNome(),
-				m.getConteudo(), m.getStatus(), m.getCriadoEm(), m.getEnviadoEm());
+				m.getConteudo(), m.getStatus(), m.getCriadoEm(), m.getEnviadoEm(), m.getErroDeEnvio(), m.getTentativasDeEnvio());
 	}
 
 }

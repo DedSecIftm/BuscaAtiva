@@ -18,6 +18,7 @@ function abaDoCaminho(pathname: string, administrador: boolean): string | false 
   if (pathname.startsWith('/filas')) return '/filas'
   if (pathname.startsWith('/mensagens')) return '/mensagens'
   if (pathname.startsWith('/regras')) return '/regras'
+  if (pathname.startsWith('/modelos')) return '/modelos'
   // Sem a aba de usuários no menu, nenhuma aba fica selecionada nessa tela.
   if (pathname.startsWith('/usuarios')) return administrador ? '/usuarios' : false
   return '/importar'
@@ -57,6 +58,7 @@ function Layout({ onSair }: Props) {
             <Tab value="/filas" label="Filas de envio" component={Link} to="/filas" />
             <Tab value="/mensagens" label="Mensagens" component={Link} to="/mensagens" />
             <Tab value="/regras" label="Regras de irregularidade" component={Link} to="/regras" />
+            <Tab value="/modelos" label="Modelos de mensagem" component={Link} to="/modelos" />
             {administrador && <Tab value="/usuarios" label="Usuários" component={Link} to="/usuarios/novo" />}
           </Tabs>
           <Button color="inherit" startIcon={<LogoutOutlinedIcon />} onClick={onSair} sx={{ ml: 'auto' }}>

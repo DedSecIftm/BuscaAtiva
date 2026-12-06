@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+import io.github.dedseciftm.buscaativa.comunicacao.EnvioEmSegundoPlano;
 import io.github.dedseciftm.buscaativa.dto.ConfirmacaoDeEnvioRequest;
 import io.github.dedseciftm.buscaativa.dto.ConfirmacaoDeEnvioResponse;
 import io.github.dedseciftm.buscaativa.dto.ConfirmacaoDeEnvioResponse.Ignorado;
@@ -32,6 +33,8 @@ import io.github.dedseciftm.buscaativa.repository.ResponsavelRepository;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.server.ResponseStatusException;
 
 /**
@@ -55,10 +58,12 @@ public class EnvioService {
 	private final ModeloMensagemRepository modelos;
 	private final MensagemRepository mensagens;
 	private final PersonalizacaoService personalizacao;
+	private final EnvioEmSegundoPlano envioEmSegundoPlano;
 
 	public EnvioService(ImportacaoRepository importacoes, FrequenciaImportadaRepository frequencias,
 			RegraRepository regras, ResponsavelRepository responsaveis, AlunoRepository alunos,
-			ModeloMensagemRepository modelos, MensagemRepository mensagens, PersonalizacaoService personalizacao) {
+			ModeloMensagemRepository modelos, MensagemRepository mensagens, PersonalizacaoService personalizacao,
+			EnvioEmSegundoPlano envioEmSegundoPlano) {
 		this.importacoes = importacoes;
 		this.frequencias = frequencias;
 		this.regras = regras;
@@ -67,6 +72,7 @@ public class EnvioService {
 		this.modelos = modelos;
 		this.mensagens = mensagens;
 		this.personalizacao = personalizacao;
+		this.envioEmSegundoPlano = envioEmSegundoPlano;
 	}
 
 	/** Alunos irregulares da importação informada ou, sem ela, da mais recente. */
@@ -160,8 +166,24 @@ public class EnvioService {
 				criar.add(new Mensagem(aluno, modelo.getRegra(), item.conteudo().trim(), destinatario));
 			}
 		}
-		mensagens.saveAll(criar);
+		var salvas = mensagens.saveAll(criar);
+		// Confirmar é a autorização do usuário: depois que a transação grava, só estas mensagens entram na fila de envio.
+		enviarDepoisDeGravar(salvas.stream().map(Mensagem::getId).toList());
 		return new ConfirmacaoDeEnvioResponse(criar.size(), ignorados);
+	}
+
+	private void enviarDepoisDeGravar(List<UUID> ids) {
+		if (TransactionSynchronizationManager.isSynchronizationActive()) {
+			TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+				@Override
+				public void afterCommit() {
+					envioEmSegundoPlano.enviar(ids);
+				}
+			});
+		}
+		else {
+			envioEmSegundoPlano.enviar(ids);
+		}
 	}
 
 	private HashSet<String> idsComResponsavel() {
