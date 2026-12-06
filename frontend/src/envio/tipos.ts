@@ -52,16 +52,42 @@ export interface ItemDeEnvio {
 
 export interface ConfirmacaoDeEnvio {
   criadas: number
+  idsDasMensagens: string[]
   ignorados: { idDoAluno: string; motivo: string }[]
+}
+
+export type StatusDaMensagem = 'PENDENTE' | 'ENVIADA' | 'ENTREGUE' | 'FALHA' | 'CANCELADA'
+
+// Mensagem que falhou, ou que continua pendente com um erro (por exemplo, WhatsApp desconectado).
+export interface MensagemComProblema {
+  id: string
+  idDoAluno: string
+  nomeDoAluno: string
+  status: StatusDaMensagem
+  erro: string | null
+  tentativas: number
+}
+
+export interface AndamentoDoEnvio {
+  total: number
+  pendentes: number
+  enviadas: number
+  entregues: number
+  falhas: number
+  canceladas: number
+  concluido: boolean
+  comProblema: MensagemComProblema[]
+  idsPendentes: string[]
 }
 
 export const LIMITE_DA_MENSAGEM = 1000
 
 export const semResponsavel = (aluno: Irregular) => aluno.quantidadeResponsaveis === 0
 
-// O modelo é ligado a uma regra: só faz sentido enviá-lo a quem se enquadra nela.
+// O modelo é ligado a uma regra: só faz sentido enviá-lo a quem se enquadra nela. Sem regras ativas, a lista de regras do
+// aluno vem vazia e qualquer modelo serve.
 export const seEnquadraNoModelo = (aluno: Irregular, modelo: ModeloDeMensagem | undefined) =>
-  !modelo || aluno.regras.some((r) => r.id === modelo.idRegra)
+  !modelo || aluno.regras.length === 0 || aluno.regras.some((r) => r.id === modelo.idRegra)
 
 export const dataBr = (iso: string) => iso.split('-').reverse().join('/')
 

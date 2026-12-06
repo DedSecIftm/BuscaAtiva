@@ -22,9 +22,9 @@ import DetalhesDaMensagem, { dataHora } from '../components/DetalhesDaMensagem.t
 import Paginador from '../components/Paginador.tsx'
 import { paginaVazia } from '../comum/paginacao.ts'
 import type { Pagina } from '../comum/paginacao.ts'
-import { listarMensagens } from '../mensagens/api.ts'
+import { listarMensagens, resumoDasMensagens } from '../mensagens/api.ts'
 import { SITUACOES } from '../mensagens/tipos.ts'
-import type { Mensagem, StatusDaMensagem } from '../mensagens/tipos.ts'
+import type { Mensagem, ResumoDasMensagens, StatusDaMensagem } from '../mensagens/tipos.ts'
 
 function resumo(texto: string, limite = 90) {
   return texto.length > limite ? texto.slice(0, limite).trimEnd() + '…' : texto
@@ -41,6 +41,7 @@ function Mensagens() {
   const [carregando, setCarregando] = useState(true)
   const [erro, setErro] = useState<string | null>(null)
   const [aberta, setAberta] = useState<Mensagem | null>(null)
+  const [totais, setTotais] = useState<ResumoDasMensagens | null>(null)
 
   const periodoInvertido = !!de && !!ate && ate < de
 
@@ -65,6 +66,27 @@ function Mensagens() {
     carregar()
   }, [carregar])
 
+  const carregarTotais = useCallback(() => {
+    resumoDasMensagens()
+      .then(setTotais)
+      .catch(() => setTotais(null))
+  }, [])
+
+  useEffect(() => {
+    carregarTotais()
+  }, [carregarTotais])
+
+  // Enquanto houver mensagem na fila, a lista e os contadores se atualizam sozinhos (sem piscar a tela).
+  const haPendentes = (totais?.PENDENTE ?? 0) > 0
+  useEffect(() => {
+    if (!haPendentes) return
+    const t = window.setInterval(() => {
+      carregar()
+      carregarTotais()
+    }, 5000)
+    return () => window.clearInterval(t)
+  }, [haPendentes, carregar, carregarTotais])
+
   // A busca por aluno só vai ao servidor depois que a pessoa para de digitar.
   useEffect(() => {
     const temporizador = window.setTimeout(() => {
@@ -83,6 +105,7 @@ function Mensagens() {
 
   function atualizada(nova: Mensagem) {
     setAberta(nova)
+    carregarTotais()
     setDados((atual) => ({ ...atual, itens: atual.itens.map((m) => (m.id === nova.id ? nova : m)) }))
   }
 
@@ -171,6 +194,11 @@ function Mensagens() {
                   <TableCell sx={{ maxWidth: 320 }}>{resumo(m.conteudo)}</TableCell>
                   <TableCell>
                     <Chip size="small" label={situacao.rotulo} color={situacao.cor} />
+                    {m.erroDeEnvio && (
+                      <Typography variant="caption" color={m.status === 'FALHA' ? 'error' : 'warning.main'} sx={{ display: 'block', maxWidth: 220 }}>
+                        {m.erroDeEnvio}
+                      </Typography>
+                    )}
                   </TableCell>
                   <TableCell align="right">
                     <Tooltip title="Ver detalhes">
@@ -194,6 +222,19 @@ function Mensagens() {
       <Typography variant="h4" component="h1" sx={{ fontWeight: 700 }}>
         Mensagens
       </Typography>
+      {totais && (
+        <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: 'wrap' }} aria-label="Mensagens por situação">
+          {(Object.keys(SITUACOES) as StatusDaMensagem[]).map((s) => (
+            <Chip
+              key={s}
+              label={`${SITUACOES[s].rotulo}: ${totais[s]}`}
+              color={SITUACOES[s].cor}
+              variant={status === s ? 'filled' : 'outlined'}
+              onClick={() => filtrar(setStatus)(status === s ? '' : s)}
+            />
+          ))}
+        </Stack>
+      )}
       <Stack direction={{ xs: 'column', md: 'row' }} spacing={2}>
         <TextField label="Aluno (nome ou matrícula)" value={busca} onChange={(e) => setBusca(e.target.value)} fullWidth />
         <TextField

@@ -8,7 +8,7 @@ import DialogContent from '@mui/material/DialogContent'
 import DialogTitle from '@mui/material/DialogTitle'
 import Stack from '@mui/material/Stack'
 import Typography from '@mui/material/Typography'
-import { cancelarMensagem } from '../mensagens/api.ts'
+import { cancelarMensagem, enviarMensagem } from '../mensagens/api.ts'
 import { SITUACOES } from '../mensagens/tipos.ts'
 import type { Mensagem } from '../mensagens/tipos.ts'
 
@@ -34,9 +34,22 @@ interface Props {
 
 function DetalhesDaMensagem({ mensagem, onFechar, onAtualizada }: Props) {
   const [cancelando, setCancelando] = useState(false)
+  const [enviando, setEnviando] = useState(false)
   const [erro, setErro] = useState<string | null>(null)
   const situacao = SITUACOES[mensagem.status]
   const d = mensagem.destinatario
+
+  async function enviarAgora() {
+    setEnviando(true)
+    setErro(null)
+    try {
+      onAtualizada(await enviarMensagem(mensagem.id))
+    } catch (e) {
+      setErro((e as Error).message)
+    } finally {
+      setEnviando(false)
+    }
+  }
 
   async function cancelar() {
     if (!window.confirm('Cancelar esta mensagem? Ela não será enviada e a ação não pode ser desfeita.')) return
@@ -72,15 +85,27 @@ function DetalhesDaMensagem({ mensagem, onFechar, onAtualizada }: Props) {
               {mensagem.conteudo}
             </Typography>
           </Campo>
+          {mensagem.erroDeEnvio && (
+            <Alert severity={mensagem.status === 'FALHA' ? 'error' : 'warning'}>
+              {mensagem.erroDeEnvio}
+              {mensagem.status === 'PENDENTE' && ' A mensagem continua pendente.'}
+            </Alert>
+          )}
           <Campo rotulo="Registrada em">{dataHora(mensagem.criadoEm)}</Campo>
           <Campo rotulo="Enviada em">{mensagem.enviadoEm ? dataHora(mensagem.enviadoEm) : 'Ainda não enviada'}</Campo>
+          <Campo rotulo="Tentativas de envio">{mensagem.tentativasDeEnvio}</Campo>
         </Stack>
       </DialogContent>
       <DialogActions>
         {mensagem.status === 'PENDENTE' && (
-          <Button color="error" onClick={cancelar} disabled={cancelando}>
-            Cancelar mensagem
-          </Button>
+          <>
+            <Button color="error" onClick={cancelar} disabled={cancelando || enviando}>
+              Cancelar mensagem
+            </Button>
+            <Button variant="contained" onClick={enviarAgora} disabled={cancelando || enviando}>
+              {enviando ? 'Enviando...' : mensagem.tentativasDeEnvio > 0 || mensagem.erroDeEnvio ? 'Tentar de novo' : 'Enviar agora'}
+            </Button>
+          </>
         )}
         <Button onClick={onFechar}>Fechar</Button>
       </DialogActions>

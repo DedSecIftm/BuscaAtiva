@@ -1,7 +1,9 @@
 package io.github.dedseciftm.buscaativa.repository;
 
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 import io.github.dedseciftm.buscaativa.model.Mensagem;
@@ -15,7 +17,6 @@ import org.springframework.data.repository.query.Param;
 
 public interface MensagemRepository extends JpaRepository<Mensagem, UUID> {
 
-	// Aluno e regra vão na mesma consulta, pois a resposta usa os dois.
 	// Aluno, turma e regra vão na mesma consulta, pois a resposta usa os três. Texto e datas nunca chegam nulos (o
 	// PostgreSQL não deduz o tipo de um parâmetro nulo): o texto vazio e o intervalo amplo equivalem a "sem filtro".
 	@EntityGraph(attributePaths = { "aluno", "aluno.turma", "regra" })
@@ -32,8 +33,15 @@ public interface MensagemRepository extends JpaRepository<Mensagem, UUID> {
 			@Param("idRegra") UUID idRegra, @Param("status") StatusMensagem status, @Param("de") Instant de,
 			@Param("ate") Instant ate, Pageable paginacao);
 
+	@Query("select m.status, count(m) from Mensagem m group by m.status")
+	List<Object[]> contarPorStatus();
+
 	@EntityGraph(attributePaths = { "aluno", "aluno.turma", "regra" })
-	java.util.Optional<Mensagem> findWithAlunoAndRegraById(UUID id);
+	Optional<Mensagem> findWithAlunoAndRegraById(UUID id);
+
+	/** As mensagens informadas, já com o aluno, para acompanhar o andamento de um envio. */
+	@Query("select m from Mensagem m join fetch m.aluno where m.id in :ids")
+	List<Mensagem> buscarComAluno(@Param("ids") Collection<UUID> ids);
 
 	/**
 	 * Ids das mensagens pendentes que podem ser enviadas agora (nunca tentadas, ou cuja última tentativa foi antes de
@@ -44,7 +52,6 @@ public interface MensagemRepository extends JpaRepository<Mensagem, UUID> {
 			where m.status = io.github.dedseciftm.buscaativa.model.StatusMensagem.PENDENTE
 			  and (m.ultimaTentativaEm is null or m.ultimaTentativaEm < :tentadasAntesDe)
 			order by m.criadoEm, m.id""")
-	List<UUID> idsParaEnviar(@Param("tentadasAntesDe") java.time.Instant tentadasAntesDe,
-							 org.springframework.data.domain.Pageable limite);
+	List<UUID> idsParaEnviar(@Param("tentadasAntesDe") Instant tentadasAntesDe, Pageable limite);
 
 }

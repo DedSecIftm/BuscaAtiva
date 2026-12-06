@@ -3,6 +3,8 @@ package io.github.dedseciftm.buscaativa.controller;
 import java.util.List;
 import java.util.UUID;
 
+import io.github.dedseciftm.buscaativa.dto.AndamentoDoEnvioRequest;
+import io.github.dedseciftm.buscaativa.dto.AndamentoDoEnvioResponse;
 import io.github.dedseciftm.buscaativa.dto.ConfirmacaoDeEnvioRequest;
 import io.github.dedseciftm.buscaativa.dto.ConfirmacaoDeEnvioResponse;
 import io.github.dedseciftm.buscaativa.dto.IrregularesResponse;
@@ -38,6 +40,12 @@ public class EnvioController {
 	@PostMapping("/previas")
 	public List<PreviaDoAluno> previas(@Valid @RequestBody PreviaEmLoteRequest dados) {
 		return service.previas(dados.idModelo(), dados.idsDosAlunos());
+	}
+
+	/** Andamento das mensagens informadas: quantas foram enviadas, quantas falharam e quais tiveram problema. */
+	@PostMapping("/andamento")
+	public AndamentoDoEnvioResponse andamento(@Valid @RequestBody AndamentoDoEnvioRequest dados) {
+		return service.andamento(dados.ids());
 	}
 
 	/** Autoriza o envio: registra as mensagens revisadas, deixando de fora quem não tem responsável. */

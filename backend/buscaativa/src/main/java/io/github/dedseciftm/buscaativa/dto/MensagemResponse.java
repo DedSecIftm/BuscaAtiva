@@ -31,7 +31,8 @@ public record MensagemResponse(
 						m.getDestinatarioTelefone());
 		return new MensagemResponse(m.getId(), m.getAluno().getIdDoAluno(), m.getAluno().getNome(),
 				m.getAluno().getTurma().getIdTurma(), destinatario, m.getRegra().getId(), m.getRegra().getNome(),
-				m.getConteudo(), m.getStatus(), m.getCriadoEm(), m.getEnviadoEm(), m.getErroDeEnvio(), m.getTentativasDeEnvio());
+				m.getConteudo(), m.getStatus(), m.getCriadoEm(), m.getEnviadoEm(), m.getErroDeEnvio(),
+				m.getTentativasDeEnvio());
 	}
 
 }

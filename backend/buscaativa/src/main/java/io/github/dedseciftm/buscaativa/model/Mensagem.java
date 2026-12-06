@@ -135,18 +135,6 @@ public class Mensagem {
 		return criadoEm;
 	}
 
-	public String getDestinatarioNome() {
-		return destinatarioNome;
-	}
-
-	public String getDestinatarioGrauParentesco() {
-		return destinatarioGrauParentesco;
-	}
-
-	public String getDestinatarioTelefone() {
-		return destinatarioTelefone;
-	}
-
 	/** Registra que o provedor aceitou a mensagem. */
 	public void registrarEnvio(String idNoProvedor, Instant agora) {
 		mudarStatus(StatusMensagem.ENVIADA, agora);
@@ -192,6 +180,18 @@ public class Mensagem {
 
 	public Instant getUltimaTentativaEm() {
 		return ultimaTentativaEm;
+	}
+
+	public String getDestinatarioNome() {
+		return destinatarioNome;
+	}
+
+	public String getDestinatarioGrauParentesco() {
+		return destinatarioGrauParentesco;
+	}
+
+	public String getDestinatarioTelefone() {
+		return destinatarioTelefone;
 	}
 
 	public Instant getEnviadoEm() {

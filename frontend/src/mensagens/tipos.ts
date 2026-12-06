@@ -18,6 +18,9 @@ export interface Mensagem {
   status: StatusDaMensagem
   criadoEm: string
   enviadoEm: string | null
+  // Motivo do último problema de envio, se houve, e quantas vezes o envio foi tentado.
+  erroDeEnvio: string | null
+  tentativasDeEnvio: number
 }
 
 export const SITUACOES: Record<StatusDaMensagem, { rotulo: string; cor: 'default' | 'info' | 'success' | 'error' | 'warning' }> = {
@@ -27,6 +30,8 @@ export const SITUACOES: Record<StatusDaMensagem, { rotulo: string; cor: 'default
   FALHA: { rotulo: 'Falha', cor: 'error' },
   CANCELADA: { rotulo: 'Cancelada', cor: 'default' },
 }
+
+export type ResumoDasMensagens = Record<StatusDaMensagem, number>
 
 export interface FiltroDeMensagens {
   busca: string

@@ -1,7 +1,7 @@
 import { fetchAutenticado } from '../autenticacao/fetchAutenticado.ts'
 import { TAMANHO_DA_PAGINA } from '../comum/paginacao.ts'
 import type { Pagina } from '../comum/paginacao.ts'
-import type { FiltroDeMensagens, Mensagem } from './tipos.ts'
+import type { FiltroDeMensagens, Mensagem, ResumoDasMensagens } from './tipos.ts'
 
 async function requisitar<T>(caminho: string, opcoes: RequestInit = {}): Promise<T> {
   let resposta: Response
@@ -29,6 +29,11 @@ export function listarMensagens(f: FiltroDeMensagens) {
   if (f.ate) parametros.set('ate', f.ate)
   return requisitar<Pagina<Mensagem>>(`?${parametros}`)
 }
+
+export const resumoDasMensagens = () => requisitar<ResumoDasMensagens>('/resumo')
+
+// Tenta enviar agora uma mensagem pendente; devolve a mensagem como ficou.
+export const enviarMensagem = (id: string) => requisitar<Mensagem>(`/${id}/enviar`, { method: 'POST' })
 
 export const cancelarMensagem = (id: string) =>
   requisitar<Mensagem>(`/${id}/status`, { method: 'PATCH', body: JSON.stringify({ status: 'CANCELADA' }) })

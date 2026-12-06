@@ -34,6 +34,9 @@ public interface PendenciaRepository extends JpaRepository<Pendencia, UUID> {
 	@Query("select p from Pendencia p join fetch p.aluno a join fetch a.turma where p.id = :id")
 	Optional<Pendencia> carregar(@Param("id") UUID id);
 
+	@Query("select p.aluno.idDoAluno from Pendencia p where p.status in :status")
+	List<String> idsDosAlunosComStatus(@Param("status") Collection<StatusDaPendencia> status);
+
 	@Query("select p.id from Pendencia p where p.status = :status order by p.criadoEm asc")
 	List<UUID> idsComStatus(@Param("status") StatusDaPendencia status);
 

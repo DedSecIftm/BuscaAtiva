@@ -7,6 +7,7 @@ import Toolbar from '@mui/material/Toolbar'
 import Typography from '@mui/material/Typography'
 import LogoutOutlinedIcon from '@mui/icons-material/LogoutOutlined'
 import { Link, Outlet, useLocation } from 'react-router'
+import { FaixaDoWhatsapp, IndicadorDoWhatsapp, useStatusDoWhatsapp } from './FaixaDoWhatsapp.tsx'
 import useArquivosImportados from '../importacao/useArquivosImportados.ts'
 import { ehAdministrador } from '../usuarios/tipos.ts'
 import useUsuarioAtual, { UsuarioAtualContext } from '../usuarios/useUsuarioAtual.ts'
@@ -34,6 +35,7 @@ function Layout({ onSair }: Props) {
   const estadoDoUsuario = useUsuarioAtual(onSair)
   const administrador = ehAdministrador(estadoDoUsuario.usuario)
   const abaAtual = abaDoCaminho(pathname, administrador)
+  const whatsapp = useStatusDoWhatsapp()
 
   return (
     <>
@@ -61,11 +63,13 @@ function Layout({ onSair }: Props) {
             <Tab value="/modelos" label="Modelos de mensagem" component={Link} to="/modelos" />
             {administrador && <Tab value="/usuarios" label="Usuários" component={Link} to="/usuarios/novo" />}
           </Tabs>
-          <Button color="inherit" startIcon={<LogoutOutlinedIcon />} onClick={onSair} sx={{ ml: 'auto' }}>
+          <IndicadorDoWhatsapp status={whatsapp} />
+          <Button color="inherit" startIcon={<LogoutOutlinedIcon />} onClick={onSair} sx={{ ml: whatsapp ? 0 : 'auto' }}>
             Sair
           </Button>
         </Toolbar>
       </AppBar>
+      <FaixaDoWhatsapp status={whatsapp} />
       <Container maxWidth="md" sx={{ py: 4 }}>
         <UsuarioAtualContext value={estadoDoUsuario}>
           <Outlet context={arquivos} />

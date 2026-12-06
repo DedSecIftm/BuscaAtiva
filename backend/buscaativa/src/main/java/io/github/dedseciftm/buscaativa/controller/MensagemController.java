@@ -3,6 +3,7 @@ package io.github.dedseciftm.buscaativa.controller;
 import java.net.URI;
 import java.util.List;
 import java.time.LocalDate;
+import java.util.Map;
 import java.util.UUID;
 
 import io.github.dedseciftm.buscaativa.comunicacao.EnvioDeMensagemService;
@@ -53,6 +54,12 @@ public class MensagemController {
 			@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate ate,
 			@RequestParam(required = false) Integer pagina, @RequestParam(required = false) Integer tamanho) {
 		return service.listar(idAluno, busca, idRegra, status, de, ate, pagina, tamanho);
+	}
+
+	/** Quantas mensagens há em cada situação, para os contadores da tela de mensagens. */
+	@GetMapping("/resumo")
+	public Map<StatusMensagem, Long> resumo() {
+		return service.resumo();
 	}
 
 	@GetMapping("/{id}")

@@ -122,6 +122,21 @@ class MensagemControllerTests {
 	}
 
 	@Test
+	void resumoContaCadaSituacaoIncluindoAsVazias() throws Exception {
+		mensagens.deleteAll();
+		pendente();
+		var b = pendente();
+		b.mudarStatus(StatusMensagem.CANCELADA, java.time.Instant.now());
+		mensagens.saveAndFlush(b);
+
+		mvc.perform(get("/api/mensagens/resumo")).andExpect(status().isOk())
+			.andExpect(jsonPath("$.PENDENTE").value(1))
+			.andExpect(jsonPath("$.CANCELADA").value(1))
+			.andExpect(jsonPath("$.ENVIADA").value(0))
+			.andExpect(jsonPath("$.FALHA").value(0));
+	}
+
+	@Test
 	void consultaPorIdEPorFiltros() throws Exception {
 		mensagens.deleteAll();
 		var a = pendente();

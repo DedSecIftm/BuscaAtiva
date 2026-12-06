@@ -3,6 +3,8 @@ package io.github.dedseciftm.buscaativa.service;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.EnumMap;
+import java.util.Map;
 import java.util.UUID;
 
 import io.github.dedseciftm.buscaativa.dto.MensagemRequest;
@@ -62,6 +64,16 @@ public class MensagemService {
 		var resultado = repository.filtrar(idAluno == null ? "" : idAluno.trim(), PadraoDeBusca.de(busca), idRegra,
 				status, inicio, fim, Pagina.solicitar(pagina, tamanho));
 		return Pagina.de(resultado, MensagemResponse::de);
+	}
+
+	/** Quantas mensagens há em cada situação; as situações sem mensagem aparecem com zero. */
+	public Map<StatusMensagem, Long> resumo() {
+		var total = new EnumMap<StatusMensagem, Long>(StatusMensagem.class);
+		for (var status : StatusMensagem.values()) {
+			total.put(status, 0L);
+		}
+		repository.contarPorStatus().forEach(linha -> total.put((StatusMensagem) linha[0], (Long) linha[1]));
+		return total;
 	}
 
 	public MensagemResponse buscar(UUID id) {
