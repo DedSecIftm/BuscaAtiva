@@ -12,6 +12,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import java.time.Instant;
 
+import io.github.dedseciftm.buscaativa.fila.Pendencia;
+import io.github.dedseciftm.buscaativa.fila.PendenciaRepository;
+import io.github.dedseciftm.buscaativa.fila.StatusDaPendencia;
 import io.github.dedseciftm.buscaativa.model.Aluno;
 import io.github.dedseciftm.buscaativa.model.Mensagem;
 import io.github.dedseciftm.buscaativa.model.NivelEscolar;
@@ -61,6 +64,9 @@ class EnvioDeMensagemTests {
 	private RegraRepository regras;
 	@Autowired
 	private MensagemRepository mensagens;
+
+	@Autowired
+	private PendenciaRepository pendencias;
 
 	private Turma turma;
 	private RegraIrregularidade regra;
@@ -149,6 +155,49 @@ class EnvioDeMensagemTests {
 		assertThat(depois.status()).isEqualTo(StatusMensagem.PENDENTE);
 		assertThat(depois.tentativasDeEnvio()).isZero();
 		assertThat(depois.erroDeEnvio()).isEqualTo("chave recusada");
+	}
+
+	private Pendencia naFila(Mensagem mensagem) {
+		return pendencias.save(new Pendencia(mensagem.getAluno(), 10, new java.math.BigDecimal("80.00"),
+				StatusDaPendencia.NA_FILA_DE_ENVIO));
+	}
+
+	@Test
+	void pendenciaVaiParaProcessadosQuandoAMensagemEEnviada() {
+		var mensagem = pendente("C-20", "34999991234");
+		naFila(mensagem);
+		when(comunicacao.enviar(any())).thenReturn(ResultadoDoEnvio.enviada("WA-20"));
+
+		servico.enviar(mensagem.getId());
+
+		var p = pendencias.findByAlunoIdDoAluno("C-20").orElseThrow();
+		assertThat(p.getStatus()).isEqualTo(StatusDaPendencia.ENVIADA);
+	}
+
+	@Test
+	void pendenciaVaiParaFalhasComOMotivoQuandoAMensagemFalhaDeVez() {
+		var mensagem = pendente("C-21", "34999991234");
+		naFila(mensagem);
+		when(comunicacao.enviar(any())).thenReturn(ResultadoDoEnvio.falha(ResultadoDoEnvio.MotivoDaFalha.NUMERO_INVALIDO, "O número não tem WhatsApp."));
+
+		servico.enviar(mensagem.getId());
+
+		var p = pendencias.findByAlunoIdDoAluno("C-21").orElseThrow();
+		assertThat(p.getStatus()).isEqualTo(StatusDaPendencia.FALHOU);
+		assertThat(p.getErro()).isEqualTo("O número não tem WhatsApp.");
+	}
+
+	@Test
+	void pendenciaContinuaNaFilaEnquantoHaNovaTentativaOuProblemaDeConfiguracao() {
+		var mensagem = pendente("C-22", "34999991234");
+		naFila(mensagem);
+		when(comunicacao.enviar(any())).thenReturn(ResultadoDoEnvio.falha(ResultadoDoEnvio.MotivoDaFalha.PROVEDOR_INDISPONIVEL, "fora do ar"));
+		servico.enviar(mensagem.getId());
+		assertThat(pendencias.findByAlunoIdDoAluno("C-22").orElseThrow().getStatus()).isEqualTo(StatusDaPendencia.NA_FILA_DE_ENVIO);
+
+		when(comunicacao.enviar(any())).thenReturn(ResultadoDoEnvio.falha(ResultadoDoEnvio.MotivoDaFalha.NAO_AUTORIZADO, "chave recusada"));
+		servico.enviar(mensagem.getId());
+		assertThat(pendencias.findByAlunoIdDoAluno("C-22").orElseThrow().getStatus()).isEqualTo(StatusDaPendencia.NA_FILA_DE_ENVIO);
 	}
 
 	@Test

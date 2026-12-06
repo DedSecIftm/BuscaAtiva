@@ -184,7 +184,7 @@ function PrepararEnvio() {
       return (
         <Paper variant="outlined" sx={{ p: 4, textAlign: 'center' }}>
           <Typography color="text.secondary">
-            Nenhum aluno dessa importação se enquadra nas regras de irregularidade ativas.
+            Nenhum aluno dessa importação está na fila de envio (ou se enquadra nas regras de irregularidade ativas).
           </Typography>
         </Paper>
       )

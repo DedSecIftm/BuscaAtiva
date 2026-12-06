@@ -59,6 +59,16 @@ public class Mensagem {
 	@Column(nullable = false, updatable = false)
 	private Instant criadoEm;
 
+	// Cópia dos dados do responsável no momento do registro: o histórico não muda se o cadastro for editado depois.
+	@Column(length = 100)
+	private String destinatarioNome;
+
+	@Column(length = 20)
+	private String destinatarioGrauParentesco;
+
+	@Column(length = 20)
+	private String destinatarioTelefone;
+
 	/** Preenchida quando a mensagem passa para ENVIADA. */
 	private Instant enviadoEm;
 
@@ -82,6 +92,15 @@ public class Mensagem {
 		this.aluno = aluno;
 		this.regra = regra;
 		this.conteudo = conteudo;
+	}
+
+	public Mensagem(Aluno aluno, RegraIrregularidade regra, String conteudo, Responsavel destinatario) {
+		this(aluno, regra, conteudo);
+		if (destinatario != null) {
+			this.destinatarioNome = destinatario.getNome();
+			this.destinatarioGrauParentesco = destinatario.getGrauParentesco();
+			this.destinatarioTelefone = destinatario.getTelefone();
+		}
 	}
 
 	/** Muda o status e registra a data de envio ao passar para ENVIADA; o chamador confere a transição. */
@@ -161,6 +180,18 @@ public class Mensagem {
 
 	public Instant getUltimaTentativaEm() {
 		return ultimaTentativaEm;
+	}
+
+	public String getDestinatarioNome() {
+		return destinatarioNome;
+	}
+
+	public String getDestinatarioGrauParentesco() {
+		return destinatarioGrauParentesco;
+	}
+
+	public String getDestinatarioTelefone() {
+		return destinatarioTelefone;
 	}
 
 	public Instant getEnviadoEm() {
