@@ -27,4 +27,16 @@ public interface MensagemRepository extends JpaRepository<Mensagem, UUID> {
 	@EntityGraph(attributePaths = { "aluno", "regra" })
 	java.util.Optional<Mensagem> findWithAlunoAndRegraById(UUID id);
 
+	/**
+	 * Ids das mensagens pendentes que podem ser enviadas agora (nunca tentadas, ou cuja última tentativa foi antes de
+	 * {@code tentadasAntesDe}), das mais antigas para as mais novas.
+	 */
+	@Query("""
+			select m.id from Mensagem m
+			where m.status = io.github.dedseciftm.buscaativa.model.StatusMensagem.PENDENTE
+			  and (m.ultimaTentativaEm is null or m.ultimaTentativaEm < :tentadasAntesDe)
+			order by m.criadoEm, m.id""")
+	List<UUID> idsParaEnviar(@Param("tentadasAntesDe") java.time.Instant tentadasAntesDe,
+			org.springframework.data.domain.Pageable limite);
+
 }

@@ -29,6 +29,11 @@ services:
       SECRET_KEY: ${SECRET_KEY:?Defina SECRET_KEY no arquivo .env}
       ADMIN_EMAIL: ${ADMIN_EMAIL:-}
       ADMIN_SENHA: ${ADMIN_SENHA:-}
+      COMUNICACAO_PROVEDOR: ${COMUNICACAO_PROVEDOR:-nenhum}
+      EVOLUTION_URL: ${EVOLUTION_URL:-http://evolution:8080}
+      EVOLUTION_API_KEY: ${EVOLUTION_API_KEY:-}
+      EVOLUTION_INSTANCIA: ${EVOLUTION_INSTANCIA:-}
+      COMUNICACAO_ENVIO_AUTOMATICO: ${COMUNICACAO_ENVIO_AUTOMATICO:-false}
     depends_on:
       db:
         condition: service_healthy
@@ -43,5 +48,37 @@ services:
     ports:
       - "3000:80"
 
+  # WhatsApp pela Evolution API. Só sobe com: docker compose --profile whatsapp up -d
+  evolution:
+    profiles: ["whatsapp"]
+    image: evoapicloud/evolution-api:v2.3.7
+    restart: unless-stopped
+    environment:
+      SERVER_URL: http://evolution:8080
+      AUTHENTICATION_API_KEY: ${EVOLUTION_API_KEY:?Defina EVOLUTION_API_KEY no arquivo .env}
+      DATABASE_ENABLED: "true"
+      DATABASE_PROVIDER: postgresql
+      DATABASE_CONNECTION_URI: postgresql://${POSTGRES_USER:-buscaativa}:${POSTGRES_PASSWORD:-buscaativa}@db:5432/${POSTGRES_DB:-buscaativa}?schema=evolution
+      DATABASE_CONNECTION_CLIENT_NAME: evolution
+      CACHE_REDIS_ENABLED: "true"
+      CACHE_REDIS_URI: redis://evolution-redis:6379/0
+      CACHE_REDIS_PREFIX_KEY: evolution
+    depends_on:
+      db:
+        condition: service_healthy
+      evolution-redis:
+        condition: service_started
+    volumes:
+      - dados-evolution:/evolution/instances
+    # Painel e QR code para conectar o WhatsApp; exposto só na máquina local.
+    ports:
+      - "127.0.0.1:8081:8080"
+
+  evolution-redis:
+    profiles: ["whatsapp"]
+    image: redis:7-alpine
+    restart: unless-stopped
+
 volumes:
+  dados-evolution:
   dados-postgres:
