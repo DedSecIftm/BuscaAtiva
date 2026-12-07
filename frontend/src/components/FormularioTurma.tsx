@@ -18,12 +18,15 @@ type Erros = Partial<Record<keyof DadosTurma, string>>
 const VAZIO: DadosTurma = { idTurma: '', ano: '', nivelEscolar: '', tipoEnsino: '', periodo: '' }
 
 interface Props {
+  // Com inicial, o formulário edita a turma; o código não pode ser alterado.
+  inicial?: DadosTurma
   onSalvar: (dados: DadosTurma) => Promise<void>
   onCancelar: () => void
 }
 
-function FormularioTurma({ onSalvar, onCancelar }: Props) {
-  const [dados, setDados] = useState<DadosTurma>(VAZIO)
+function FormularioTurma({ inicial, onSalvar, onCancelar }: Props) {
+  const editando = !!inicial
+  const [dados, setDados] = useState<DadosTurma>(inicial ?? VAZIO)
   const [tentouSalvar, setTentouSalvar] = useState(false)
   const [salvando, setSalvando] = useState(false)
   const [errosDoServidor, setErrosDoServidor] = useState<Erros>({})
@@ -57,7 +60,7 @@ function FormularioTurma({ onSalvar, onCancelar }: Props) {
   return (
     <Dialog open onClose={salvando ? undefined : onCancelar} maxWidth="sm" fullWidth>
       <form onSubmit={aoEnviar} noValidate>
-        <DialogTitle>Nova turma</DialogTitle>
+        <DialogTitle>{editando ? 'Editar turma' : 'Nova turma'}</DialogTitle>
         <DialogContent dividers>
           <Stack spacing={2} sx={{ pt: 1 }}>
             <TextField
@@ -65,7 +68,11 @@ function FormularioTurma({ onSalvar, onCancelar }: Props) {
               value={dados.idTurma}
               onChange={(e) => alterar('idTurma', e.target.value)}
               error={!!erroVisivel('idTurma')}
-              helperText={erroVisivel('idTurma') ?? 'O mesmo código usado na planilha, por exemplo 2079040.'}
+              helperText={
+                erroVisivel('idTurma') ??
+                (editando ? 'O código não pode ser alterado.' : 'O mesmo código usado na planilha, por exemplo 2079040.')
+              }
+              disabled={editando}
               slotProps={{ htmlInput: { maxLength: 12 } }}
               fullWidth
             />

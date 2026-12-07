@@ -52,6 +52,9 @@ public class SecurityConfiguration {
                         .requestMatchers("/error").permitAll()
                         // Só um administrador cadastra usuários
                         .requestMatchers(HttpMethod.POST, "/api/users").hasRole("ADMIN")
+                        // Só um administrador edita ou exclui turmas
+                        .requestMatchers(HttpMethod.PUT, "/api/turmas/**").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.DELETE, "/api/turmas/**").hasRole("ADMIN")
                         .requestMatchers(ENDPOINTS_WITH_AUTHENTICATION_REQUIRED).authenticated()
                         // hasRole não leva o prefixo "ROLE_" (as roles gravadas são ROLE_ADMIN e ROLE_USER)
                         .requestMatchers(ENDPOINTS_ADMIN).hasRole("ADMIN")

@@ -1,10 +1,16 @@
 package io.github.dedseciftm.buscaativa.model;
 
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
+import jakarta.persistence.FetchType;
 import jakarta.persistence.Id;
+import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -40,6 +46,10 @@ public class Turma {
 	@Enumerated(EnumType.STRING)
 	@Column(length = 20)
 	private Periodo periodo;
+
+	/** Lado inverso de {@link Aluno#getTurma()}: não cria coluna nem tabela, só permite navegar da turma aos alunos. */
+	@OneToMany(mappedBy = "turma", fetch = FetchType.LAZY)
+	private List<Aluno> alunos = new ArrayList<>();
 
 	protected Turma() {
 	}
@@ -86,6 +96,10 @@ public class Turma {
 
 	public void setPeriodo(Periodo periodo) {
 		this.periodo = periodo;
+	}
+
+	public List<Aluno> getAlunos() {
+		return Collections.unmodifiableList(alunos);
 	}
 
 }
