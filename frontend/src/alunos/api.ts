@@ -59,14 +59,16 @@ export const criarResponsavel = (idAluno: string, d: DadosResponsavel) =>
 export const atualizarResponsavel = (id: string, d: DadosResponsavel) =>
   requisitar<Responsavel>(`/responsaveis/${id}`, { method: 'PUT', body: corpo(d) })
 export const excluirResponsavel = (id: string) => requisitar<void>(`/responsaveis/${id}`, { method: 'DELETE' })
+const corpoTurma = (d: DadosTurma) => ({
+  ano: Number(d.ano),
+  nivelEscolar: d.nivelEscolar,
+  tipoEnsino: d.tipoEnsino.trim() || null,
+  periodo: d.periodo || null,
+})
 export const criarTurma = (d: DadosTurma) =>
-  requisitar<Turma>('/turmas', {
-    method: 'POST',
-    body: JSON.stringify({
-      idTurma: d.idTurma.trim(),
-      ano: Number(d.ano),
-      nivelEscolar: d.nivelEscolar,
-      tipoEnsino: d.tipoEnsino.trim() || null,
-      periodo: d.periodo || null,
-    }),
-  })
+  requisitar<Turma>('/turmas', { method: 'POST', body: JSON.stringify({ idTurma: d.idTurma.trim(), ...corpoTurma(d) }) })
+// Edição e exclusão de turma só são aceitas pelo servidor para ADMIN.
+export const atualizarTurma = (idTurma: string, d: DadosTurma) =>
+  requisitar<Turma>(`/turmas/${encodeURIComponent(idTurma)}`, { method: 'PUT', body: JSON.stringify(corpoTurma(d)) })
+export const excluirTurma = (idTurma: string) =>
+  requisitar<void>(`/turmas/${encodeURIComponent(idTurma)}`, { method: 'DELETE' })
